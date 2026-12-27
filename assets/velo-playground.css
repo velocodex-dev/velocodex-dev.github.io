@@ -75,35 +75,45 @@
   padding: 14px 10px 14px 0;
   color: var(--velo-gutter); overflow: hidden; user-select: none;
 }
-/* Highlight overlay: the <pre> and textarea share identical font
-   metrics; textarea text is transparent, caret/selection visible. */
+/* Highlight overlay: the <pre> and textarea MUST share identical
+   metrics or the colored text drifts away from the caret/click
+   position. The .velo-card prefix outranks the site .prose pre rules
+   (padding 18/20, line-height 1.65), which once offset the overlay.
+   Tokens differ by color only: bold/italic would change glyph
+   advance and shift every following character. Ligatures are off
+   because token spans break them in the overlay but not the textarea. */
 .velo-codewrap { position: relative; flex: 1 1 auto; min-width: 0; }
-.velo-highlight, .velo-code {
-  font-family: var(--mono); font-size: 0.88rem; line-height: 1.55;
-  padding: 14px 14px 14px 4px;
-  white-space: pre; tab-size: 4;
+.velo-card .velo-highlight, .velo-card .velo-code {
+  font-family: var(--mono); font-size: 0.88rem; font-weight: 400;
+  font-style: normal; line-height: 1.55;
+  letter-spacing: 0; word-spacing: 0; text-indent: 0;
+  font-kerning: none; font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  -webkit-font-smoothing: antialiased;
+  padding: 14px 14px 14px 4px; margin: 0; border: 0;
+  white-space: pre; tab-size: 4; -moz-tab-size: 4;
   box-sizing: border-box;
 }
-.velo-highlight {
-  position: absolute; inset: 0; margin: 0;
+.velo-card .velo-highlight {
+  position: absolute; inset: 0;
   overflow: hidden; pointer-events: none;
   background: transparent; box-shadow: none; border-radius: 0;
   color: var(--velo-code-text);
 }
-.velo-code {
+.velo-card .velo-code {
   position: relative; display: block; width: 100%;
-  background: transparent; border: 0; outline: none; resize: vertical;
+  background: transparent; outline: none; resize: vertical;
   color: transparent; caret-color: var(--accent);
   overflow: auto;
 }
 .velo-code::selection { background: rgba(79, 93, 255, 0.35); }
-.velo-highlight .tok-kw { color: var(--velo-tok-kw); font-weight: 650; }
-.velo-highlight .tok-fn { color: var(--velo-tok-fn); }
-.velo-highlight .tok-type { color: var(--velo-tok-type); font-weight: 600; }
-.velo-highlight .tok-str { color: var(--velo-tok-str); }
-.velo-highlight .tok-num { color: var(--velo-tok-num); }
-.velo-highlight .tok-com { color: var(--velo-tok-com); font-style: italic; }
-.velo-highlight .tok-op { color: var(--velo-tok-op); font-weight: 650; }
+.velo-card .velo-highlight .tok-kw { color: var(--velo-tok-kw); }
+.velo-card .velo-highlight .tok-fn { color: var(--velo-tok-fn); }
+.velo-card .velo-highlight .tok-type { color: var(--velo-tok-type); }
+.velo-card .velo-highlight .tok-str { color: var(--velo-tok-str); }
+.velo-card .velo-highlight .tok-num { color: var(--velo-tok-num); }
+.velo-card .velo-highlight .tok-com { color: var(--velo-tok-com); }
+.velo-card .velo-highlight .tok-op { color: var(--velo-tok-op); }
 
 .velo-toolbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
