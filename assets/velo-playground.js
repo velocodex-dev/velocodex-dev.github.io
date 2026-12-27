@@ -407,8 +407,126 @@ async function runWasm(moduleOrBytes, opts) {
            getFile: p => ctx.getFile(p), timeMs: t1 - t0 };
 }
 
+/* Tiny Velocodex syntax highlighter for the Example Card editor.
+   Returns escaped HTML with tok-* spans; colors live in
+   velo-playground.css as theme variables, so light/dark switching is
+   pure CSS. Pure function: unit-tested in Node. */
+const VELO_KEYWORDS = /^(dfn|let|var|const|struct|enum|match|case|if|else|elif|while|for|in|return|break|continue|import|as|region|cleanup|discard|extern|pub|true|false|not|and|or)$/;
+const VELO_TYPES = /^(Int|Float|Bool|Str|Unit|Ptr|Layout|Array|Json)$/;
+const VELO_BUILTINS = /^(println|print|len|push|pop|make_array|str|int|float|bool|assert)$/;
+
+function veloEsc(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function veloSpan(cls, text) {
+  return '<span class="' + cls + '">' + veloEsc(text) + '</span>';
+}
+
+function highlightVelo(src) {
+  let out = '';
+  let i = 0;
+  const isWord = c => /[A-Za-z0-9_]/.test(c);
+  while (i < src.length) {
+    const c = src[i];
+    /* comment */
+    if (c === '/' && src[i + 1] === '/') {
+      let e = src.indexOf('\n', i);
+      if (e < 0) e = src.length;
+      out += veloSpan('tok-com', src.slice(i, e));
+      i = e;
+      continue;
+    }
+    /* string, optionally f-prefixed with {interpolation} */
+    const isF = c === 'f' && src[i + 1] === '"' && !isWord(src[i - 1] || ' ');
+    if (c === '"' || isF) {
+      const start = i;
+      i += isF ? 2 : 1;
+      let seg = start;
+      let closed = false;
+      while (i < src.length) {
+        const ch = src[i];
+        if (ch === '\\') { i += 2; continue; }
+        if (ch === '"') { i += 1; closed = true; break; }
+        if (ch === '\n') break;
+        if (isF && ch === '{' && src[i + 1] !== '{') {
+          /* flush string text up to '{', highlight the expression,
+             then resume the string after the matching '}' */
+          out += veloSpan('tok-str', src.slice(seg, i + 1));
+          let depth = 1;
+          let j = i + 1;
+          while (j < src.length && depth > 0) {
+            if (src[j] === '{') depth += 1;
+            else if (src[j] === '}') depth -= 1;
+            if (depth > 0) j += 1;
+          }
+          out += highlightVelo(src.slice(i + 1, j));
+          i = j; /* at '}' (or EOF) */
+          seg = i;
+          if (i < src.length) i += 1;
+          continue;
+        }
+        i += 1;
+      }
+      out += veloSpan('tok-str', src.slice(seg, i));
+      continue;
+    }
+    /* intrinsic @name */
+    if (c === '@' && /[A-Za-z_]/.test(src[i + 1] || '')) {
+      let k = i + 2;
+      while (k < src.length && isWord(src[k])) k += 1;
+      out += veloSpan('tok-fn', src.slice(i, k));
+      i = k;
+      continue;
+    }
+    /* number (incl. hex/binary, floats, exponents, separators) */
+    if (/[0-9]/.test(c) && !isWord(src[i - 1] || ' ')) {
+      let m = i;
+      while (m < src.length && /[0-9a-fA-FxXbBoO_]/.test(src[m])) m += 1;
+      /* one fractional dot, but never the '..' of a range (1..<4) */
+      if (src[m] === '.' && /[0-9]/.test(src[m + 1] || '')) {
+        m += 1;
+        while (m < src.length && /[0-9_]/.test(src[m])) m += 1;
+      }
+      if ((src[m] === 'e' || src[m] === 'E') &&
+          /[0-9+-]/.test(src[m + 1] || '')) {
+        m += 1;
+        if (src[m] === '+' || src[m] === '-') m += 1;
+        while (m < src.length && /[0-9]/.test(src[m])) m += 1;
+      }
+      out += veloSpan('tok-num', src.slice(i, m));
+      i = m;
+      continue;
+    }
+    /* identifier / keyword / type / call */
+    if (/[A-Za-z_]/.test(c)) {
+      let w = i;
+      while (w < src.length && isWord(src[w])) w += 1;
+      const word = src.slice(i, w);
+      if (VELO_KEYWORDS.test(word)) out += veloSpan('tok-kw', word);
+      else if (VELO_TYPES.test(word) || /^[A-Z]/.test(word)) {
+        out += veloSpan('tok-type', word);
+      } else if (VELO_BUILTINS.test(word) || src[w] === '(') {
+        out += veloSpan('tok-fn', word);
+      } else out += veloEsc(word);
+      i = w;
+      continue;
+    }
+    /* arrow / range operators */
+    if ((c === '-' && src[i + 1] === '>') ||
+        (c === '.' && src[i + 1] === '.' && src[i + 2] === '<')) {
+      const len = c === '-' ? 2 : 3;
+      out += veloSpan('tok-op', src.slice(i, i + len));
+      i += len;
+      continue;
+    }
+    out += veloEsc(c);
+    i += 1;
+  }
+  return out;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createWasi, runWasm, WasiExit };
+  module.exports = { createWasi, runWasm, WasiExit, highlightVelo };
 }
 
 /* ------------------------------------------------------------------ */
@@ -695,18 +813,35 @@ if (typeof module !== 'undefined' && module.exports) {
     ta.spellcheck = false;
     ta.setAttribute('aria-label', 'Velocodex code, editable');
     ta.rows = Math.max(3, Math.min(24, code.split('\n').length));
+    /* Syntax colors render in a highlighted <pre> exactly behind the
+       textarea; the textarea text itself is transparent and only the
+       caret/selection show. Both share font metrics via CSS. */
+    var wrap = document.createElement('div');
+    wrap.className = 'velo-codewrap';
+    var hl = document.createElement('pre');
+    hl.className = 'velo-highlight';
+    hl.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(hl);
+    wrap.appendChild(ta);
     editor.appendChild(lines);
-    editor.appendChild(ta);
+    editor.appendChild(wrap);
 
+    function syncScroll() {
+      lines.scrollTop = ta.scrollTop;
+      hl.scrollTop = ta.scrollTop;
+      hl.scrollLeft = ta.scrollLeft;
+    }
     function syncLines() {
       var n = ta.value.split('\n').length;
       var s = '';
       for (var i = 1; i <= n; i++) s += i + '\n';
       lines.textContent = s;
-      lines.scrollTop = ta.scrollTop;
+      /* Trailing newline keeps the last line's height in the overlay. */
+      hl.innerHTML = highlightVelo(ta.value) + '\n';
+      syncScroll();
     }
     ta.addEventListener('input', syncLines);
-    ta.addEventListener('scroll', function () { lines.scrollTop = ta.scrollTop; });
+    ta.addEventListener('scroll', syncScroll);
     ta.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
       if (e.key === 'Tab') {
