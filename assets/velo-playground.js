@@ -428,9 +428,10 @@ if (typeof module !== 'undefined' && module.exports) {
 /* target. The compiler payload (compiler-wasm.js next to this script, */
 /* compiler.wasm gzip+base64 so the repo stays text-only) is loaded    */
 /* LAZILY and shared by every card on the page: reading the page never */
-/* pays the download. Loading starts on intent (hover/focus on Run,    */
-/* or a card scrolling into view while the browser is idle, unless     */
-/* Data Saver / a slow connection says otherwise). The compiled module */
+/* pays the download. Preparation starts when a card nears the         */
+/* viewport (or on hover/focus intent) and every card shows a real     */
+/* progress bar while it downloads, so the first Run is not the wait.  */
+/* The compiled module */
 /* is cached in IndexedDB keyed by the compiler hash below, so repeat  */
 /* visits skip the download entirely.                                  */
 /* ------------------------------------------------------------------ */
@@ -446,6 +447,13 @@ if (typeof module !== 'undefined' && module.exports) {
   var COMPILER_SHA256 = '6a1be3ccfb5e6ef34abb17293a964c90b696466ffd7df2fd774124658d1e0c74';
   var compilerPromise = null;
   var statuses = [];
+  var bars = [];
+  /* Decoded size of compiler-wasm.js; the fetch stream counts decoded
+     bytes, so this is the honest denominator for download progress
+     (Content-Length is the gzip transport size and would overshoot).
+     Update with the payload (see PLAYGROUND-README.md). */
+  var PAYLOAD_BYTES = 1381441;
+  var progressState = { pct: 0, label: null, cls: '' };
 
   function setAllStatus(text, cls) {
     statuses.forEach(function (s) {
@@ -453,6 +461,23 @@ if (typeof module !== 'undefined' && module.exports) {
       s.className = 'velo-card-status' + (cls ? ' ' + cls : '');
     });
   }
+  /* One shared preparation, mirrored on every card: a slim bar under
+     the card head plus a stage label in the status slot. Percent is
+     monotonic; download fills 0-90, decompress 95, compile 98, ready
+     100. */
+  function setProgress(pct, label, cls) {
+    pct = Math.max(progressState.pct, Math.min(100, Math.round(pct)));
+    progressState = { pct: pct, label: label, cls: cls || '' };
+    bars.forEach(function (b) {
+      b.fill.style.width = pct + '%';
+      b.track.className = 'velo-progress' + (cls ? ' ' + cls : '') +
+        (pct >= 100 ? ' done' : '');
+      b.track.setAttribute('aria-valuenow', String(pct));
+    });
+    if (label) setAllStatus(label, cls === 'error' ? 'error' :
+                            (pct >= 100 ? 'ready' : ''));
+  }
+  function resetProgress() { progressState = { pct: 0, label: null, cls: '' }; }
 
   /* --- IndexedDB cache of the compiled module (best effort) --- */
   function idbOpen() {
@@ -495,14 +520,50 @@ if (typeof module !== 'undefined' && module.exports) {
     }).catch(function () { /* caching is optional; download path still works */ });
   }
 
-  function downloadCompiler() {
-    setAllStatus('loading compiler (1.0 MiB, once)…', '');
+  /* Fetch the payload as a stream so the bar counts real bytes.
+     Falls back to a plain script tag where fetch streaming is
+     unavailable (e.g. file://), with the bar jumping to decompress. */
+  function fetchPayload() {
+    if (typeof fetch === 'undefined') return Promise.reject(new Error('no fetch'));
+    return fetch(compilerUrl).then(function (resp) {
+      if (!resp.ok) throw new Error('compiler payload HTTP ' + resp.status);
+      if (!resp.body || !resp.body.getReader) return resp.text();
+      var reader = resp.body.getReader();
+      var decoder = new TextDecoder();
+      var received = 0, text = '';
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) { text += decoder.decode(); return text; }
+          received += r.value.length;
+          text += decoder.decode(r.value, { stream: true });
+          setProgress(Math.min(90, received / PAYLOAD_BYTES * 90),
+                      'Preparing compiler… ' +
+                      Math.min(90, Math.round(received / PAYLOAD_BYTES * 90)) + '%');
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function (text) {
+      var chunks = text.match(/[A-Za-z0-9+/=]{100,}/g);
+      if (!chunks) throw new Error('compiler payload missing');
+      return chunks.join('');
+    });
+  }
+  function scriptPayload() {
     return new Promise(function (resolve, reject) {
-        var s = document.createElement('script');
-        s.src = compilerUrl;
-        s.onload = function () { resolve(window.__VELO_COMPILER_GZIP_B64); };
-        s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
-        document.head.appendChild(s);
+      var s = document.createElement('script');
+      s.src = compilerUrl;
+      s.onload = function () { resolve(window.__VELO_COMPILER_GZIP_B64); };
+      s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function downloadCompiler() {
+    setProgress(1, 'Preparing compiler… 1%');
+    return fetchPayload().catch(function () {
+        setProgress(50, 'Preparing compiler…');
+        return scriptPayload();
       })
       .then(function (b64) {
         if (!b64) throw new Error('compiler payload missing');
@@ -510,6 +571,7 @@ if (typeof module !== 'undefined' && module.exports) {
           throw new Error('this browser cannot decompress the compiler ' +
                           '(no DecompressionStream); please use a current browser');
         }
+        setProgress(95, 'Preparing compiler… 95%');
         var bin = atob(b64);
         var gz = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
@@ -517,25 +579,32 @@ if (typeof module !== 'undefined' && module.exports) {
           .pipeThrough(new DecompressionStream('gzip'));
         return new Response(stream).arrayBuffer();
       })
-      .then(function (bytes) { return WebAssembly.compile(bytes); })
+      .then(function (bytes) {
+        setProgress(98, 'Preparing compiler… 98%');
+        return WebAssembly.compile(bytes);
+      })
       .then(function (mod) {
         idbPutModule(mod);
-        setAllStatus('compiler ready', 'ready');
+        setProgress(100, 'compiler ready');
         return mod;
       });
   }
 
   function loadCompiler() {
     if (!compilerPromise) {
+      setProgress(1, 'Preparing compiler…');
       compilerPromise = idbGetModule().then(function (cached) {
         if (cached) {
-          setAllStatus('compiler ready (cached)', 'ready');
+          setProgress(100, 'compiler ready (cached)');
           return cached;
         }
         return downloadCompiler();
       }).catch(function (e) {
         compilerPromise = null;
-        setAllStatus('compiler failed to load', 'error');
+        /* Bar stops where it failed; Run retries from scratch. */
+        bars.forEach(function (b) { b.track.className = 'velo-progress error'; });
+        setAllStatus('compiler failed to load — press Run to retry', 'error');
+        resetProgress();
         throw e;
       });
     }
@@ -545,12 +614,6 @@ if (typeof module !== 'undefined' && module.exports) {
   /* Prefetch on intent; failures stay silent until an explicit Run. */
   function prefetchCompiler() {
     loadCompiler().catch(function () { /* status already shows the error */ });
-  }
-  function prefetchAllowed() {
-    var conn = navigator.connection;
-    if (!conn) return true;
-    if (conn.saveData) return false;
-    return conn.effectiveType !== 'slow-2g' && conn.effectiveType !== '2g';
   }
   function idle(fn) {
     if (typeof requestIdleCallback !== 'undefined') {
@@ -602,6 +665,24 @@ if (typeof module !== 'undefined' && module.exports) {
     statuses.push(status);
     head.appendChild(titleEl);
     head.appendChild(status);
+
+    var track = document.createElement('div');
+    track.className = 'velo-progress';
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', 'Compiler preparation');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    track.setAttribute('aria-valuenow', String(progressState.pct));
+    var fill = document.createElement('div');
+    fill.className = 'velo-progress-fill';
+    fill.style.width = progressState.pct + '%';
+    track.appendChild(fill);
+    bars.push({ track: track, fill: fill });
+    if (progressState.label) {
+      status.textContent = progressState.label;
+      status.className = 'velo-card-status' +
+        (progressState.pct >= 100 ? ' ready' : '');
+    }
 
     var editor = document.createElement('div');
     editor.className = 'velo-editor';
@@ -678,6 +759,7 @@ if (typeof module !== 'undefined' && module.exports) {
     out.appendChild(stats);
 
     card.appendChild(head);
+    card.appendChild(track);
     card.appendChild(editor);
     card.appendChild(toolbar);
     card.appendChild(out);
@@ -782,20 +864,24 @@ if (typeof module !== 'undefined' && module.exports) {
       idbGetModule().then(function (cached) {
         if (cached && !compilerPromise) {
           compilerPromise = Promise.resolve(cached);
-          setAllStatus('compiler ready (cached)', 'ready');
+          setProgress(100, 'compiler ready (cached)');
         }
       });
     });
-    /* A card scrolling into view is soft intent: prefetch while idle,
-       unless Data Saver / a slow connection says the reader is passive. */
-    if (typeof IntersectionObserver !== 'undefined' && prefetchAllowed()) {
+    /* Preparation starts as soon as a card nears the viewport, for
+       every connection: on a slow link the visible progress bar is
+       exactly what keeps the first Run from feeling like the wait.
+       Cards far below the fold still cost nothing until approached. */
+    if (typeof IntersectionObserver !== 'undefined') {
       var seen = new IntersectionObserver(function (entries) {
         if (entries.some(function (e) { return e.isIntersecting; })) {
           seen.disconnect();
-          idle(prefetchCompiler);
+          prefetchCompiler();
         }
-      }, { rootMargin: '200px' });
+      }, { rootMargin: '600px' });
       cards.forEach(function (c) { seen.observe(c); });
+    } else {
+      idle(prefetchCompiler);
     }
   }
   if (document.readyState === 'loading') {

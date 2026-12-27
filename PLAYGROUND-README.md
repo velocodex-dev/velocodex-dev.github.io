@@ -11,10 +11,11 @@ visitor's browser. No server, no install.
   standard library embedded), gzip-compressed then base64-encoded so this
   repo stays text-only and the asset itself is about 1.3 MiB (about
   1.0 MiB on the wire). It is loaded **lazily** and shared by every card
-  on the page: loading starts on intent — hovering or focusing Run /
-  Cross-compile, or a card scrolling into view while the browser is idle
-  (skipped under Data Saver or on slow connections) — so passive readers
-  never download it. After the first compile, the module is cached in
+  on the page: preparation starts when a card nears the viewport (or on
+  hover/focus intent), and every card shows a slim progress bar with a
+  real percentage while the payload streams in, so the first Run is not
+  the wait — on slow connections especially. Cards far below the fold
+  cost nothing until approached. After the first compile, the module is cached in
   IndexedDB keyed by the compiler's sha256, so repeat visits skip the
   download entirely and Run is instant. Browsers without
   `DecompressionStream` get a clear error instead of a hang; IndexedDB
@@ -52,8 +53,9 @@ println("hello, velocity")
 ## Update the compiler
 
 Build a newer compiler, then regenerate the gzip+base64 asset and update
-the matching `COMPILER_SHA256` constant in `assets/velo-playground.js`
-(it keys the IndexedDB cache; both files must carry the same hash):
+the matching `COMPILER_SHA256` and `PAYLOAD_BYTES` (decoded size of
+`compiler-wasm.js`, the progress bar's denominator) constants in
+`assets/velo-playground.js`:
 
 ```sh
 velocodex build selfhost/main.velo -t wasm32 -o /tmp/compiler.wasm
@@ -72,7 +74,10 @@ lines = ['/* Velocodex compiler.wasm (%s bytes, sha256 %s),' % (f'{len(data):,}'
 lines += ['  "%s",' % c for c in chunks]
 lines.append('].join("");')
 open('assets/compiler-wasm.js','w').write('\n'.join(lines) + '\n')
+import os
 print('set COMPILER_SHA256 in assets/velo-playground.js to', sha)
+print('set PAYLOAD_BYTES in assets/velo-playground.js to',
+      os.path.getsize('assets/compiler-wasm.js'))
 PY
 ```
 

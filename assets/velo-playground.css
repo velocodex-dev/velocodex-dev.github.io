@@ -110,3 +110,20 @@
   .velo-btn { padding: 10px 16px; }
   .velo-lines { flex-basis: 38px; width: 38px; }
 }
+
+/* Compiler preparation progress: slim bar under the card head. The
+   track height is always reserved, so filling it never shifts layout. */
+.velo-progress {
+  height: 4px; margin: 0 6px 12px; border-radius: 999px;
+  background: var(--surface-2, rgba(120, 130, 160, 0.18));
+  box-shadow: var(--nm-inset-sm);
+  overflow: hidden; opacity: 0.55;
+  transition: opacity 0.3s var(--ease, ease);
+}
+.velo-progress-fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.18s var(--ease, ease);
+}
+.velo-progress.done { opacity: 0.9; }
+.velo-progress.error .velo-progress-fill { background: #e05252; }
