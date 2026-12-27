@@ -3,6 +3,21 @@
    Uses the site design tokens from style.css; no external dependencies. */
 
 .velo-card {
+  /* Editor/output palette follows the site theme ([data-theme] on
+     <html>, tokens in style.css). Light values here; dark overrides
+     below. Switching theme is pure CSS, no reload, no JS colors. */
+  --velo-code-bg: var(--surface-2, #eef2f8);
+  --velo-code-text: var(--text, #24293a);
+  --velo-gutter: #5f6b82;
+  --velo-out-text: var(--text, #24293a);
+  --velo-out-err: #b91c1c;
+  --velo-tok-kw: #3b44c8;
+  --velo-tok-fn: #0b7a66;
+  --velo-tok-type: #6d28d9;
+  --velo-tok-str: #9a4a00;
+  --velo-tok-num: #be123c;
+  --velo-tok-com: #5f6b82;
+  --velo-tok-op: #3b44c8;
   position: relative;
   margin: 22px 0;
   padding: 16px;
@@ -10,6 +25,20 @@
   background: var(--surface);
   box-shadow: var(--nm-shadow-lg);
   text-align: left;
+}
+[data-theme="dark"] .velo-card {
+  --velo-code-bg: #171b24;
+  --velo-code-text: #e8ecf5;
+  --velo-gutter: #7d879c;
+  --velo-out-text: #e8ecf5;
+  --velo-out-err: #fca5a5;
+  --velo-tok-kw: #9aa5ff;
+  --velo-tok-fn: #2dd4bf;
+  --velo-tok-type: #c4b5fd;
+  --velo-tok-str: #fbbf24;
+  --velo-tok-num: #fda4af;
+  --velo-tok-com: #9aa7bd;
+  --velo-tok-op: #9aa5ff;
 }
 .velo-card-head {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -34,8 +63,9 @@
 
 .velo-editor {
   display: flex;
-  background: #141824;
+  background: var(--velo-code-bg);
   border-radius: var(--radius-sm, 14px);
+  box-shadow: var(--nm-inset-sm);
   overflow: hidden;
 }
 .velo-lines {
@@ -43,17 +73,37 @@
   white-space: pre; text-align: right;
   font-family: var(--mono); font-size: 0.88rem; line-height: 1.55;
   padding: 14px 10px 14px 0;
-  color: #5b6480; overflow: hidden; user-select: none;
+  color: var(--velo-gutter); overflow: hidden; user-select: none;
+}
+/* Highlight overlay: the <pre> and textarea share identical font
+   metrics; textarea text is transparent, caret/selection visible. */
+.velo-codewrap { position: relative; flex: 1 1 auto; min-width: 0; }
+.velo-highlight, .velo-code {
+  font-family: var(--mono); font-size: 0.88rem; line-height: 1.55;
+  padding: 14px 14px 14px 4px;
+  white-space: pre; tab-size: 4;
+  box-sizing: border-box;
+}
+.velo-highlight {
+  position: absolute; inset: 0; margin: 0;
+  overflow: hidden; pointer-events: none;
+  background: transparent; box-shadow: none; border-radius: 0;
+  color: var(--velo-code-text);
 }
 .velo-code {
-  flex: 1 1 auto; min-width: 0;
+  position: relative; display: block; width: 100%;
   background: transparent; border: 0; outline: none; resize: vertical;
-  font-family: var(--mono); font-size: 0.88rem; line-height: 1.55;
-  color: #e8ecf5; caret-color: var(--accent-2);
-  padding: 14px 14px 14px 4px;
-  white-space: pre; overflow: auto;
+  color: transparent; caret-color: var(--accent);
+  overflow: auto;
 }
-.velo-code::selection { background: rgba(79, 93, 255, 0.45); }
+.velo-code::selection { background: rgba(79, 93, 255, 0.35); }
+.velo-highlight .tok-kw { color: var(--velo-tok-kw); font-weight: 650; }
+.velo-highlight .tok-fn { color: var(--velo-tok-fn); }
+.velo-highlight .tok-type { color: var(--velo-tok-type); font-weight: 600; }
+.velo-highlight .tok-str { color: var(--velo-tok-str); }
+.velo-highlight .tok-num { color: var(--velo-tok-num); }
+.velo-highlight .tok-com { color: var(--velo-tok-com); font-style: italic; }
+.velo-highlight .tok-op { color: var(--velo-tok-op); font-weight: 650; }
 
 .velo-toolbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -89,20 +139,26 @@
 
 .velo-output {
   margin-top: 14px; border-radius: var(--radius-sm, 14px);
-  background: #10131d; padding: 14px 16px;
+  background: var(--velo-code-bg); padding: 14px 16px;
+  box-shadow: var(--nm-inset-sm);
 }
 .velo-output[hidden] { display: none; }
-.velo-output pre {
-  margin: 0; white-space: pre-wrap; word-break: break-word;
-  font-family: var(--mono); font-size: 0.86rem; line-height: 1.55; color: #d7f5e8;
+/* Extra specificity: cards inside .prose must not inherit the prose
+   <pre> surface, which once left pale text on a light background. */
+.velo-card .velo-output pre {
+  margin: 0; padding: 0; background: transparent; box-shadow: none;
+  border-radius: 0; overflow: visible;
+  white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mono); font-size: 0.86rem; line-height: 1.55;
+  color: var(--velo-out-text);
 }
-.velo-output pre.velo-err { color: #ffb4b4; }
+.velo-card .velo-output pre.velo-err { color: var(--velo-out-err); }
 .velo-stats {
   display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px;
-  padding-top: 10px; border-top: 1px solid rgba(180, 195, 220, 0.14);
-  font-size: 0.78rem; color: #8f99ab;
+  padding-top: 10px; border-top: 1px solid var(--line, rgba(120, 130, 160, 0.2));
+  font-size: 0.78rem; color: var(--muted);
 }
-.velo-stats b { color: #e8ecf5; font-family: var(--mono); font-weight: 650; }
+.velo-stats b { color: var(--text); font-family: var(--mono); font-weight: 650; }
 
 @media (max-width: 640px) {
   .velo-card { padding: 12px; border-radius: var(--radius, 22px); }
