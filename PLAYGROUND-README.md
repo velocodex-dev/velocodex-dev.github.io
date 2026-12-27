@@ -8,11 +8,17 @@ visitor's browser. No server, no install.
 - `assets/velo-playground.css` + `assets/velo-playground.js` — the card
   component and a pure-JavaScript WASI Preview 1 shim (in-memory filesystem).
 - `assets/compiler-wasm.js` — the Velocodex compiler itself (3.0 MiB,
-  standard library embedded), base64-encoded so this repo stays text-only.
-  It is loaded **lazily**: only when a visitor first presses Run or
-  Cross-compile, then shared by every card on the page. Reading a page
-  never downloads it. Serve it with gzip/brotli if you can (about
-  1.5 MiB gzipped).
+  standard library embedded), gzip-compressed then base64-encoded so this
+  repo stays text-only and the asset itself is about 1.3 MiB (about
+  1.0 MiB on the wire). It is loaded **lazily** and shared by every card
+  on the page: loading starts on intent — hovering or focusing Run /
+  Cross-compile, or a card scrolling into view while the browser is idle
+  (skipped under Data Saver or on slow connections) — so passive readers
+  never download it. After the first compile, the module is cached in
+  IndexedDB keyed by the compiler's sha256, so repeat visits skip the
+  download entirely and Run is instant. Browsers without
+  `DecompressionStream` get a clear error instead of a hang; IndexedDB
+  failures fall back silently to downloading.
 - Run compiles the card's code to `wasm32` and executes it in the page.
   Cross-compile builds a native binary (`windows_x64`, `linux_x64`,
   `linux_arm64`, or `wasm32`) and downloads it.
@@ -45,19 +51,28 @@ println("hello, velocity")
 
 ## Update the compiler
 
-Build a newer compiler, then regenerate the base64 asset:
+Build a newer compiler, then regenerate the gzip+base64 asset and update
+the matching `COMPILER_SHA256` constant in `assets/velo-playground.js`
+(it keys the IndexedDB cache; both files must carry the same hash):
 
 ```sh
 velocodex build selfhost/main.velo -t wasm32 -o /tmp/compiler.wasm
 python3 - <<'PY'
-import base64
+import base64, gzip, hashlib
 data = open('/tmp/compiler.wasm','rb').read()
-b64 = base64.b64encode(data).decode()
+sha = hashlib.sha256(data).hexdigest()
+b64 = base64.b64encode(gzip.compress(data, 9, mtime=0)).decode()
 chunks = [b64[i:i+100000] for i in range(0, len(b64), 100000)]
-lines = ['window.__VELO_COMPILER_WASM_B64 = [']
+lines = ['/* Velocodex compiler.wasm (%s bytes, sha256 %s),' % (f'{len(data):,}', sha),
+         '   gzip-compressed then base64-encoded so the site repo stays text-only',
+         '   and the first download stays small. Loaded lazily by velo-playground.js;',
+         '   see PLAYGROUND-README.md to update. */',
+         'window.__VELO_COMPILER_SHA256 = "%s";' % sha,
+         'window.__VELO_COMPILER_GZIP_B64 = [']
 lines += ['  "%s",' % c for c in chunks]
 lines.append('].join("");')
 open('assets/compiler-wasm.js','w').write('\n'.join(lines) + '\n')
+print('set COMPILER_SHA256 in assets/velo-playground.js to', sha)
 PY
 ```
 

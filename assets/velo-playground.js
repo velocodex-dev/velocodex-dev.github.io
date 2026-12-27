@@ -1,5 +1,6 @@
 /* Velocodex playground: WASI shim + Example Card component. The compiler
-   payload (compiler-wasm.js, base64) is loaded lazily on first Run. */
+   payload (compiler-wasm.js, gzip + base64) is loaded lazily, prefetched
+   on intent, and the compiled module is cached in IndexedDB. */
 // Shim WASI Preview 1 JavaScript murni untuk Velocodex di browser.
 // Tanpa node:wasi, tanpa dependensi: filesystem in-memory dengan satu
 // preopen "." (fd 3), stdout/stderr ditangkap, proc_exit menjadi exception.
@@ -425,9 +426,13 @@ if (typeof module !== 'undefined' && module.exports) {
 /* with the real Velocodex compiler and executes it in the page;       */
 /* Cross-compile & download builds a native binary for the chosen      */
 /* target. The compiler payload (compiler-wasm.js next to this script, */
-/* compiler.wasm base64-encoded so the repo stays text-only) is loaded */
-/* LAZILY on the first Run/cross-compile and shared by every card on   */
-/* the page, so reading the page never pays the download.              */
+/* compiler.wasm gzip+base64 so the repo stays text-only) is loaded    */
+/* LAZILY and shared by every card on the page: reading the page never */
+/* pays the download. Loading starts on intent (hover/focus on Run,    */
+/* or a card scrolling into view while the browser is idle, unless     */
+/* Data Saver / a slow connection says otherwise). The compiled module */
+/* is cached in IndexedDB keyed by the compiler hash below, so repeat  */
+/* visits skip the download entirely.                                  */
 /* ------------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -435,6 +440,10 @@ if (typeof module !== 'undefined' && module.exports) {
   var scriptSrc = (document.currentScript && document.currentScript.src) || '';
   var base = scriptSrc.replace(/[^/]*$/, '');
   var compilerUrl = base + 'compiler-wasm.js';
+  /* sha256 of compiler.wasm; must match compiler-wasm.js. It keys the
+     IndexedDB module cache, so a new compiler never serves a stale one.
+     Update both files together (see PLAYGROUND-README.md). */
+  var COMPILER_SHA256 = '6a1be3ccfb5e6ef34abb17293a964c90b696466ffd7df2fd774124658d1e0c74';
   var compilerPromise = null;
   var statuses = [];
 
@@ -445,34 +454,110 @@ if (typeof module !== 'undefined' && module.exports) {
     });
   }
 
+  /* --- IndexedDB cache of the compiled module (best effort) --- */
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') { reject(new Error('no IndexedDB')); return; }
+      var req = indexedDB.open('velo-playground', 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('modules'); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbGetModule() {
+    var work = idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction('modules', 'readonly')
+                    .objectStore('modules').get(COMPILER_SHA256);
+        req.onsuccess = function () {
+          resolve(req.result instanceof WebAssembly.Module ? req.result : null);
+        };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+    /* Some browsers stall IndexedDB (private mode); never block Run on it. */
+    var timeout = new Promise(function (resolve) {
+      setTimeout(function () { resolve(null); }, 2000);
+    });
+    return Promise.race([work, timeout]).catch(function () { return null; });
+  }
+  function idbPutModule(mod) {
+    idbOpen().then(function (db) {
+      var store = db.transaction('modules', 'readwrite').objectStore('modules');
+      store.put(mod, COMPILER_SHA256);
+      /* Drop modules from older compilers so the cache stays one entry. */
+      var keys = store.getAllKeys();
+      keys.onsuccess = function () {
+        keys.result.forEach(function (k) {
+          if (k !== COMPILER_SHA256) store.delete(k);
+        });
+      };
+    }).catch(function () { /* caching is optional; download path still works */ });
+  }
+
+  function downloadCompiler() {
+    setAllStatus('loading compiler (1.0 MiB, once)…', '');
+    return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = compilerUrl;
+        s.onload = function () { resolve(window.__VELO_COMPILER_GZIP_B64); };
+        s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
+        document.head.appendChild(s);
+      })
+      .then(function (b64) {
+        if (!b64) throw new Error('compiler payload missing');
+        if (typeof DecompressionStream === 'undefined') {
+          throw new Error('this browser cannot decompress the compiler ' +
+                          '(no DecompressionStream); please use a current browser');
+        }
+        var bin = atob(b64);
+        var gz = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
+        var stream = new Blob([gz]).stream()
+          .pipeThrough(new DecompressionStream('gzip'));
+        return new Response(stream).arrayBuffer();
+      })
+      .then(function (bytes) { return WebAssembly.compile(bytes); })
+      .then(function (mod) {
+        idbPutModule(mod);
+        setAllStatus('compiler ready', 'ready');
+        return mod;
+      });
+  }
+
   function loadCompiler() {
     if (!compilerPromise) {
-      setAllStatus('loading compiler (3.0 MiB, once)…', '');
-      compilerPromise = new Promise(function (resolve, reject) {
-          var s = document.createElement('script');
-          s.src = compilerUrl;
-          s.onload = function () { resolve(window.__VELO_COMPILER_WASM_B64); };
-          s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
-          document.head.appendChild(s);
-        })
-        .then(function (b64) {
-          if (!b64) throw new Error('compiler payload missing');
-          var bin = atob(b64);
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          return WebAssembly.compile(bytes);
-        })
-        .then(function (mod) {
-          setAllStatus('compiler ready', 'ready');
-          return mod;
-        })
-        .catch(function (e) {
-          compilerPromise = null;
-          setAllStatus('compiler failed to load', 'error');
-          throw e;
-        });
+      compilerPromise = idbGetModule().then(function (cached) {
+        if (cached) {
+          setAllStatus('compiler ready (cached)', 'ready');
+          return cached;
+        }
+        return downloadCompiler();
+      }).catch(function (e) {
+        compilerPromise = null;
+        setAllStatus('compiler failed to load', 'error');
+        throw e;
+      });
     }
     return compilerPromise;
+  }
+
+  /* Prefetch on intent; failures stay silent until an explicit Run. */
+  function prefetchCompiler() {
+    loadCompiler().catch(function () { /* status already shows the error */ });
+  }
+  function prefetchAllowed() {
+    var conn = navigator.connection;
+    if (!conn) return true;
+    if (conn.saveData) return false;
+    return conn.effectiveType !== 'slow-2g' && conn.effectiveType !== '2g';
+  }
+  function idle(fn) {
+    if (typeof requestIdleCallback !== 'undefined') {
+      requestIdleCallback(fn, { timeout: 3000 });
+    } else {
+      setTimeout(fn, 800);
+    }
   }
 
   var TARGETS = {
@@ -677,10 +762,41 @@ if (typeof module !== 'undefined' && module.exports) {
 
     runBtn.addEventListener('click', run);
     dlBtn.addEventListener('click', download);
+    /* Intent signals: reaching for Run means the compiler should be on
+       its way already. Same promise as Run, so no double download. */
+    [runBtn, dlBtn].forEach(function (btn) {
+      btn.addEventListener('pointerenter', prefetchCompiler);
+      btn.addEventListener('focus', prefetchCompiler);
+    });
+    ta.addEventListener('focus', prefetchCompiler);
   }
 
   function init() {
-    document.querySelectorAll('.velo-card').forEach(hydrate);
+    var cards = document.querySelectorAll('.velo-card');
+    cards.forEach(hydrate);
+    if (!cards.length) return;
+    /* Repeat visit? A cached module makes Run instant with no download;
+       check quietly while idle. A miss changes nothing. */
+    idle(function () {
+      if (compilerPromise) return;
+      idbGetModule().then(function (cached) {
+        if (cached && !compilerPromise) {
+          compilerPromise = Promise.resolve(cached);
+          setAllStatus('compiler ready (cached)', 'ready');
+        }
+      });
+    });
+    /* A card scrolling into view is soft intent: prefetch while idle,
+       unless Data Saver / a slow connection says the reader is passive. */
+    if (typeof IntersectionObserver !== 'undefined' && prefetchAllowed()) {
+      var seen = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) {
+          seen.disconnect();
+          idle(prefetchCompiler);
+        }
+      }, { rootMargin: '200px' });
+      cards.forEach(function (c) { seen.observe(c); });
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
