@@ -6,6 +6,8 @@
   <title>Velocodex - Velocity Coding Experience</title>
   <meta name="description" content="Velocodex is a native systems language that feels like a script: fast to write, fast to compile, fast to run. Native executables for Windows and Linux.">
   <link rel="stylesheet" href="assets/style.css?v=9?v=3">
+  <link rel="stylesheet" href="assets/velo-playground.css">
+  <script src="assets/velo-playground.js" defer></script>
   <script src="assets/app.js?v=9?v=3" defer></script>
 </head>
 <body>
@@ -104,6 +106,23 @@ println(json.stringify(json.parse("{\"count\": 2}")))
           <div class="metric"><b>~5<span class="unit"> ms</span></b><span>Hello runtime</span></div>
           <div class="metric"><b>3.5<span class="unit"> KB</span></b><span>Hello-world binary</span></div>
           <div class="metric"><b>1<span class="unit"> exe</span></b><span>Complete toolchain</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-tight" id="try">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Try it live</span>
+          <h2>The compiler is already in this page.</h2>
+          <p>Edit the code and press Run: the real Velocodex compiler, compiled to WebAssembly, builds and runs it in your browser. Cross-compile downloads a native binary for Windows, Linux, or ARM64. No install, no server.</p>
+        </div>
+        <div class="velo-card" data-title="hello.velo — edit me, then Run">
+          <script type="text/plain">
+println("hello, velocity")
+for i in 1..<4:
+    println(f"velocity check {i}: ok")
+          </script>
         </div>
       </div>
     </section>
