@@ -6,6 +6,8 @@
   <title>Tutorial - Velocodex</title>
   <meta name="description" content="Learn Velocodex from a hello world to structs, closures, packages, safe tasks, and cross-platform builds.">
   <link rel="stylesheet" href="../assets/style.css?v=9">
+  <link rel="stylesheet" href="../assets/velo-playground.css">
+  <script src="../assets/velo-playground.js" defer></script>
   <script src="../assets/app.js?v=9" defer></script>
 </head>
 <body>
@@ -131,6 +133,17 @@ match n:
         <p><code>a..b</code> includes <code>b</code>; <code>a..&lt;b</code> excludes it. <code>break</code> and <code>continue</code> work in every loop.</p>
 
         <h2 id="functions">Functions and closures</h2>
+        <div class="velo-card" data-title="fib.velo — recursive Fibonacci">
+          <script type="text/plain">
+dfn fib(n: Int) -> Int:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+println(str(fib(30)))
+          </script>
+        </div>
+        <p>Try it live above, or keep reading - closures are values, so functions can take and return other functions.</p>
 <pre data-lang="velo">dfn add(a: Int, b: Int) -> Int:
     return a + b
 
@@ -198,6 +211,19 @@ println(str(file_exists("notes.txt")))</pre>
 let parts = text.split("a,b,c", ",")
 println(text.join(parts, " | "))</pre>
 
+        <div class="velo-card" data-title="std.velo — std:str + std:json">
+          <script type="text/plain">
+import "std:str" as str
+import "std:json" as json
+
+println(str.upper("velocity"))
+println(str.join(["write", "compile", "run"], " -> "))
+let parts = str.split("one,two,three", ",")
+println(str(len(parts)) + " parts: " + parts[1])
+let data = json.parse("{\"name\":\"velo\",\"ok\":true}")
+println(json.stringify(data))
+          </script>
+        </div>
         <h2 id="modules">Modules and packages</h2>
         <p>Every <code>.velo</code> file is a module. Import another file by path, a bundled module with <code>std:</code>, or an installed package with <code>pkg:</code>:</p>
 <pre data-lang="velo">// src/util.velo

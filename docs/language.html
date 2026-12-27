@@ -6,6 +6,8 @@
   <title>Language guide - Velocodex</title>
   <meta name="description" content="The Velocodex language guide: types, declarations, functions, closures, pattern matching, modules, packages, memory, concurrency, and the standard library.">
   <link rel="stylesheet" href="../assets/style.css?v=9">
+  <link rel="stylesheet" href="../assets/velo-playground.css">
+  <script src="../assets/velo-playground.js" defer></script>
   <script src="../assets/app.js?v=9" defer></script>
 </head>
 <body>
@@ -162,6 +164,35 @@ match shape:
         println("empty")</pre>
         <p>Patterns support literals, integer ranges, enum variants with an optional payload binding, and the wildcard <code>_</code>. Matching keeps branching code readable and easy to extend.</p>
 
+        <div class="velo-card" data-title="team.velo — struct, enum, match, closure">
+          <script type="text/plain">
+struct User:
+    name: Str
+    age: Int
+
+enum Status:
+    Active
+    Paused(Str)
+
+dfn describe(user: User, status: Status) -> Str:
+    match status:
+        case Status.Active:
+            return f"{user.name} is active"
+        case Status.Paused(reason):
+            return f"{user.name}: {reason}"
+        case _:
+            return user.name
+
+let users = [User("Ada", 36), User("Lin", 29)]
+for u in users:
+    println(describe(u, Status.Active))
+
+let double = dfn(x: Int) -> Int = x * 2
+dfn apply(f: dfn(Int) -> Int, x: Int) -> Int:
+    return f(x)
+println(str(apply(double, 21)))
+          </script>
+        </div>
         <h2 id="strings">Strings</h2>
 <pre data-lang="velo">let a = "plain"
 let b = "escaped: \n \t \" \\ \x41 \u{263A}"

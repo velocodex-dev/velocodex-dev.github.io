@@ -1,0 +1,690 @@
+/* Velocodex playground: WASI shim + Example Card component. The compiler
+   payload (compiler-wasm.js, base64) is loaded lazily on first Run. */
+// Shim WASI Preview 1 JavaScript murni untuk Velocodex di browser.
+// Tanpa node:wasi, tanpa dependensi: filesystem in-memory dengan satu
+// preopen "." (fd 3), stdout/stderr ditangkap, proc_exit menjadi exception.
+// API:
+//   const ctx = createWasi({args, env, files, stdin, onStdout, onStderr});
+//   const inst = await WebAssembly.instantiate(module, ctx.imports);
+//   ctx.setMemory(inst.exports.memory); inst.exports._start();
+//   // atau jalan pintas: await runWasm(moduleOrBytes, opts)
+//     -> {exitCode, stdout, stderr, files, timeMs}
+'use strict';
+
+class WasiExit extends Error {
+  constructor(code) { super('proc_exit(' + code + ')'); this.code = code; }
+}
+
+const ERRNO = { SUCCESS: 0, BADF: 8, EXIST: 20, INVAL: 28, IO: 29, ISDIR: 31,
+                NOENT: 44, NOSYS: 52, NOTDIR: 54, NOTEMPTY: 55 };
+const FILETYPE = { UNKNOWN: 0, BLOCK: 1, CHAR: 2, DIR: 3, REG: 4, SOCKET_DGRAM: 5, SOCKET_STREAM: 6, SYMLINK: 7 };
+
+function normalizePath(p) {
+  const out = [];
+  for (const seg of String(p).split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') { out.pop(); continue; }
+    out.push(seg);
+  }
+  return out.join('/');
+}
+function parentOf(p) { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
+
+function createWasi(opts) {
+  opts = opts || {};
+  const args = opts.args || ['velocodex'];
+  const envObj = opts.env || {};
+  const envList = Object.keys(envObj).map(k => k + '=' + envObj[k]);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  // Filesystem in-memory: path ternormalisasi -> {type:'file', data:Uint8Array} | {type:'dir'}
+  const files = new Map();
+  files.set('', { type: 'dir' });
+  function ensureParents(p) {
+    const parts = p.split('/'); let cur = '';
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur = cur ? cur + '/' + parts[i] : parts[i];
+      if (!files.has(cur)) files.set(cur, { type: 'dir' });
+    }
+  }
+  function putFile(p, data) {
+    p = normalizePath(p); ensureParents(p);
+    files.set(p, { type: 'file', data: typeof data === 'string' ? enc.encode(data) : new Uint8Array(data) });
+  }
+  if (opts.files) for (const p of Object.keys(opts.files)) putFile(p, opts.files[p]);
+
+  let memory = null;
+  const u8 = () => new Uint8Array(memory.buffer);
+  const dv = () => new DataView(memory.buffer);
+  const readStr = (ptr, len) => dec.decode(u8().subarray(ptr, ptr + len));
+
+  const stdoutChunks = [], stderrChunks = [];
+  let stdinData = opts.stdin ? (typeof opts.stdin === 'string' ? enc.encode(opts.stdin) : new Uint8Array(opts.stdin)) : new Uint8Array(0);
+
+  const fds = new Map();
+  fds.set(0, { kind: 'stdin', offset: 0 });
+  fds.set(1, { kind: 'stdout' });
+  fds.set(2, { kind: 'stderr' });
+  fds.set(3, { kind: 'dir', path: '' }); // preopen "."
+  let nextFd = 4;
+
+  function resolve(dirfd, path) {
+    const d = fds.get(dirfd);
+    if (!d || d.kind !== 'dir') return null;
+    if (path.startsWith('/')) return normalizePath(path);
+    return normalizePath(d.path ? d.path + '/' + path : path);
+  }
+  function writeFilestat(buf, entry) {
+    const v = dv();
+    for (let i = 0; i < 64; i++) v.setUint8(buf + i, 0);
+    v.setBigUint64(buf + 8, 1n, true);                       // ino
+    v.setUint8(buf + 16, entry.type === 'dir' ? FILETYPE.DIR : FILETYPE.REG);
+    v.setBigUint64(buf + 24, 1n, true);                      // nlink
+    v.setBigUint64(buf + 32, BigInt(entry.type === 'file' ? entry.data.length : 0), true); // size
+  }
+  function iovecs(iovs, iovsLen) {
+    const v = dv(), out = [];
+    for (let i = 0; i < iovsLen; i++) out.push([v.getUint32(iovs + i * 8, true), v.getUint32(iovs + i * 8 + 4, true)]);
+    return out;
+  }
+
+  const wasi = {
+    args_sizes_get(argcPtr, argvBufSizePtr) {
+      const v = dv();
+      v.setUint32(argcPtr, args.length, true);
+      v.setUint32(argvBufSizePtr, args.reduce((s, a) => s + enc.encode(a).length + 1, 0), true);
+      return 0;
+    },
+    args_get(argvPtr, argvBufPtr) {
+      const v = dv(), m = u8(); let cur = argvBufPtr;
+      args.forEach((a, i) => {
+        v.setUint32(argvPtr + i * 4, cur, true);
+        const b = enc.encode(a); m.set(b, cur); cur += b.length; m[cur++] = 0;
+      });
+      return 0;
+    },
+    environ_sizes_get(countPtr, sizePtr) {
+      const v = dv();
+      v.setUint32(countPtr, envList.length, true);
+      v.setUint32(sizePtr, envList.reduce((s, e) => s + enc.encode(e).length + 1, 0), true);
+      return 0;
+    },
+    environ_get(envPtr, envBufPtr) {
+      const v = dv(), m = u8(); let cur = envBufPtr;
+      envList.forEach((e, i) => {
+        v.setUint32(envPtr + i * 4, cur, true);
+        const b = enc.encode(e); m.set(b, cur); cur += b.length; m[cur++] = 0;
+      });
+      return 0;
+    },
+    clock_time_get(id, precision, resultPtr) {
+      let ns;
+      if (id === 0) ns = BigInt(Date.now()) * 1000000n;
+      else ns = BigInt(Math.floor((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 1e6));
+      dv().setBigUint64(resultPtr, ns, true);
+      return 0;
+    },
+    clock_res_get(id, resultPtr) { dv().setBigUint64(resultPtr, 1000n, true); return 0; },
+    random_get(buf, len) {
+      const m = u8();
+      for (let off = 0; off < len; off += 65536) {
+        const chunk = m.subarray(buf + off, buf + Math.min(len, off + 65536));
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(chunk);
+        else for (let i = 0; i < chunk.length; i++) chunk[i] = (Math.random() * 256) | 0;
+      }
+      return 0;
+    },
+    proc_exit(code) { throw new WasiExit(code); },
+    sched_yield() { return 0; },
+
+    fd_write(fd, iovs, iovsLen, resultPtr) {
+      const f = fds.get(fd); if (!f) return ERRNO.BADF;
+      let total = 0;
+      for (const [ptr, len] of iovecs(iovs, iovsLen)) {
+        const chunk = u8().slice(ptr, ptr + len);
+        if (f.kind === 'stdout') { stdoutChunks.push(chunk); if (opts.onStdout) opts.onStdout(dec.decode(chunk)); }
+        else if (f.kind === 'stderr') { stderrChunks.push(chunk); if (opts.onStderr) opts.onStderr(dec.decode(chunk)); }
+        else if (f.kind === 'file') {
+          const entry = files.get(f.path);
+          if (!entry || entry.type !== 'file') return ERRNO.BADF;
+          if (f.append) f.offset = entry.data.length;
+          const need = f.offset + len;
+          if (need > entry.data.length) {
+            const grown = new Uint8Array(need); grown.set(entry.data); entry.data = grown;
+          }
+          entry.data.set(chunk, f.offset); f.offset += len;
+        } else return ERRNO.BADF;
+        total += len;
+      }
+      dv().setUint32(resultPtr, total, true);
+      return 0;
+    },
+    fd_read(fd, iovs, iovsLen, resultPtr) {
+      const f = fds.get(fd); if (!f) return ERRNO.BADF;
+      let src = null;
+      if (f.kind === 'stdin') src = stdinData;
+      else if (f.kind === 'file') { const e = files.get(f.path); if (!e || e.type !== 'file') return ERRNO.BADF; src = e.data; }
+      else return ERRNO.BADF;
+      let total = 0;
+      for (const [ptr, len] of iovecs(iovs, iovsLen)) {
+        const n = Math.min(len, Math.max(0, src.length - f.offset));
+        if (n > 0) { u8().set(src.subarray(f.offset, f.offset + n), ptr); f.offset += n; total += n; }
+        if (n < len) break;
+      }
+      dv().setUint32(resultPtr, total, true);
+      return 0;
+    },
+    fd_close(fd) { if (!fds.has(fd)) return ERRNO.BADF; if (fd > 2) fds.delete(fd); return 0; },
+    fd_seek(fd, offset, whence, resultPtr) {
+      const f = fds.get(fd); if (!f || (f.kind !== 'file' && f.kind !== 'stdin')) return ERRNO.BADF;
+      const size = f.kind === 'stdin' ? stdinData.length : (files.get(f.path) || { data: [] }).data.length;
+      let pos = whence === 0 ? Number(offset) : whence === 1 ? f.offset + Number(offset) : size + Number(offset);
+      if (pos < 0) return ERRNO.INVAL;
+      f.offset = pos;
+      dv().setBigUint64(resultPtr, BigInt(pos), true);
+      return 0;
+    },
+    fd_tell(fd, resultPtr) {
+      const f = fds.get(fd); if (!f) return ERRNO.BADF;
+      dv().setBigUint64(resultPtr, BigInt(f.offset || 0), true); return 0;
+    },
+    fd_fdstat_get(fd, buf) {
+      const f = fds.get(fd); if (!f) return ERRNO.BADF;
+      const v = dv();
+      for (let i = 0; i < 24; i++) v.setUint8(buf + i, 0);
+      v.setUint8(buf, f.kind === 'dir' ? FILETYPE.DIR : f.kind === 'file' ? FILETYPE.REG : FILETYPE.CHAR);
+      v.setUint16(buf + 2, f.append ? 1 : 0, true);
+      v.setBigUint64(buf + 8, 0x1fffffffn, true);
+      v.setBigUint64(buf + 16, 0x1fffffffn, true);
+      return 0;
+    },
+    fd_fdstat_set_flags(fd, flags) { const f = fds.get(fd); if (!f) return ERRNO.BADF; f.append = !!(flags & 1); return 0; },
+    fd_filestat_get(fd, buf) {
+      const f = fds.get(fd); if (!f) return ERRNO.BADF;
+      if (f.kind === 'dir' || f.kind === 'file') { const e = files.get(f.path); if (!e) return ERRNO.NOENT; writeFilestat(buf, e); }
+      else writeFilestat(buf, { type: 'file', data: new Uint8Array(0) });
+      return 0;
+    },
+    fd_filestat_set_size(fd, size) {
+      const f = fds.get(fd); if (!f || f.kind !== 'file') return ERRNO.BADF;
+      const e = files.get(f.path); const n = Number(size);
+      const data = new Uint8Array(n); data.set(e.data.subarray(0, Math.min(n, e.data.length))); e.data = data;
+      return 0;
+    },
+    fd_filestat_set_times() { return 0; },
+    fd_prestat_get(fd, buf) {
+      if (fd !== 3) return ERRNO.BADF;
+      const v = dv(); v.setUint8(buf, 0); v.setUint32(buf + 4, 1, true); // type=dir, len(".")=1
+      return 0;
+    },
+    fd_prestat_dir_name(fd, pathPtr, pathLen) {
+      if (fd !== 3) return ERRNO.BADF;
+      u8().set(enc.encode('.').subarray(0, pathLen), pathPtr);
+      return 0;
+    },
+    fd_readdir(fd, buf, bufLen, cookie, resultPtr) {
+      const f = fds.get(fd); if (!f || f.kind !== 'dir') return ERRNO.BADF;
+      const prefix = f.path ? f.path + '/' : '';
+      const names = ['.', '..'];
+      for (const p of files.keys()) {
+        if (p === f.path || !p.startsWith(prefix)) continue;
+        const rest = p.slice(prefix.length);
+        if (rest && !rest.includes('/')) names.push(rest);
+      }
+      names.splice(2, names.length - 2, ...names.slice(2).sort());
+      const v = dv(), m = u8();
+      let written = 0; const start = Number(cookie);
+      for (let i = start; i < names.length; i++) {
+        const name = names[i], nameBytes = enc.encode(name);
+        const entry = name === '.' || name === '..' ? { type: 'dir' } : files.get(prefix + name);
+        const recLen = 24 + nameBytes.length;
+        if (written + 24 > bufLen) break;
+        v.setBigUint64(buf + written, BigInt(i + 1), true);       // d_next
+        v.setBigUint64(buf + written + 8, BigInt(i + 1), true);   // d_ino
+        v.setUint32(buf + written + 16, nameBytes.length, true);  // d_namlen
+        v.setUint8(buf + written + 20, entry && entry.type === 'dir' ? FILETYPE.DIR : FILETYPE.REG);
+        const fit = Math.min(nameBytes.length, bufLen - written - 24);
+        if (fit > 0) m.set(nameBytes.subarray(0, fit), buf + written + 24);
+        written += Math.min(recLen, bufLen - written);
+        if (fit < nameBytes.length) break;
+      }
+      v.setUint32(resultPtr, written, true);
+      return 0;
+    },
+    fd_sync() { return 0; },
+    fd_datasync() { return 0; },
+    fd_advise() { return 0; },
+    fd_allocate() { return 0; },
+    fd_renumber(from, to) {
+      if (!fds.has(from)) return ERRNO.BADF;
+      fds.set(to, fds.get(from)); if (from !== to) fds.delete(from);
+      return 0;
+    },
+
+    path_open(dirfd, dirflags, pathPtr, pathLen, oflags, rightsBase, rightsInh, fdflags, resultPtr) {
+      const p = resolve(dirfd, readStr(pathPtr, pathLen));
+      if (p === null) return ERRNO.BADF;
+      let entry = files.get(p);
+      const CREAT = 1, DIRECTORY = 2, EXCL = 4, TRUNC = 8;
+      if (!entry) {
+        if (!(oflags & CREAT)) return ERRNO.NOENT;
+        const parent = parentOf(p);
+        const pe = files.get(parent);
+        if (!pe || pe.type !== 'dir') return ERRNO.NOENT;
+        entry = { type: 'file', data: new Uint8Array(0) };
+        files.set(p, entry);
+      } else if ((oflags & CREAT) && (oflags & EXCL)) return ERRNO.EXIST;
+      if ((oflags & DIRECTORY) && entry.type !== 'dir') return ERRNO.NOTDIR;
+      if ((oflags & TRUNC) && entry.type === 'file') entry.data = new Uint8Array(0);
+      const fd = nextFd++;
+      fds.set(fd, entry.type === 'dir'
+        ? { kind: 'dir', path: p }
+        : { kind: 'file', path: p, offset: 0, append: !!(fdflags & 1) });
+      dv().setUint32(resultPtr, fd, true);
+      return 0;
+    },
+    path_filestat_get(dirfd, flags, pathPtr, pathLen, buf) {
+      const p = resolve(dirfd, readStr(pathPtr, pathLen));
+      if (p === null) return ERRNO.BADF;
+      const entry = files.get(p);
+      if (!entry) return ERRNO.NOENT;
+      writeFilestat(buf, entry);
+      return 0;
+    },
+    path_filestat_set_times() { return 0; },
+    path_create_directory(dirfd, pathPtr, pathLen) {
+      const p = resolve(dirfd, readStr(pathPtr, pathLen));
+      if (p === null) return ERRNO.BADF;
+      if (files.has(p)) return ERRNO.EXIST;
+      const pe = files.get(parentOf(p));
+      if (!pe || pe.type !== 'dir') return ERRNO.NOENT;
+      files.set(p, { type: 'dir' });
+      return 0;
+    },
+    path_unlink_file(dirfd, pathPtr, pathLen) {
+      const p = resolve(dirfd, readStr(pathPtr, pathLen));
+      if (p === null) return ERRNO.BADF;
+      const e = files.get(p);
+      if (!e) return ERRNO.NOENT;
+      if (e.type === 'dir') return ERRNO.ISDIR;
+      files.delete(p);
+      return 0;
+    },
+    path_remove_directory(dirfd, pathPtr, pathLen) {
+      const p = resolve(dirfd, readStr(pathPtr, pathLen));
+      if (p === null) return ERRNO.BADF;
+      const e = files.get(p);
+      if (!e) return ERRNO.NOENT;
+      if (e.type !== 'dir') return ERRNO.NOTDIR;
+      for (const k of files.keys()) if (k.startsWith(p + '/')) return ERRNO.NOTEMPTY;
+      files.delete(p);
+      return 0;
+    },
+    path_rename(oldDir, oldPtr, oldLen, newDir, newPtr, newLen) {
+      const a = resolve(oldDir, readStr(oldPtr, oldLen));
+      const b = resolve(newDir, readStr(newPtr, newLen));
+      if (a === null || b === null) return ERRNO.BADF;
+      if (!files.has(a)) return ERRNO.NOENT;
+      ensureParents(b);
+      for (const k of [...files.keys()]) {
+        if (k === a || k.startsWith(a + '/')) { files.set(b + k.slice(a.length), files.get(k)); files.delete(k); }
+      }
+      return 0;
+    },
+    path_link() { return ERRNO.NOSYS; },
+    path_readlink() { return ERRNO.INVAL; },
+    path_symlink() { return ERRNO.NOSYS; },
+    poll_oneoff(inPtr, outPtr, nsubs, resultPtr) {
+      // Hanya langganan clock (sleep): tunggu sinkron seperlunya, lalu laporkan semua.
+      const v = dv(); let waitMs = 0;
+      for (let i = 0; i < nsubs; i++) {
+        const sub = inPtr + i * 48;
+        if (v.getUint8(sub + 8) !== 0) continue; // bukan clock
+        const timeout = v.getBigUint64(sub + 24, true);
+        const flags = v.getUint16(sub + 40, true);
+        let ms;
+        if (flags & 1) { // abstime
+          const nowNs = v.getUint32(sub + 16, true) === 0
+            ? BigInt(Date.now()) * 1000000n
+            : BigInt(Math.floor(performance.now() * 1e6));
+          ms = Number(timeout > nowNs ? (timeout - nowNs) / 1000000n : 0n);
+        } else ms = Number(timeout / 1000000n);
+        waitMs = Math.max(waitMs, Math.min(ms, 10000));
+      }
+      if (waitMs > 0) { const end = Date.now() + waitMs; while (Date.now() < end) { /* sleep sinkron */ } }
+      for (let i = 0; i < nsubs; i++) {
+        const sub = inPtr + i * 48, ev = outPtr + i * 32;
+        v.setBigUint64(ev, v.getBigUint64(sub, true), true);
+        v.setUint16(ev + 8, 0, true);
+        v.setUint8(ev + 10, v.getUint8(sub + 8));
+      }
+      v.setUint32(resultPtr, nsubs, true);
+      return 0;
+    },
+    sock_recv() { return ERRNO.NOSYS; },
+    sock_send() { return ERRNO.NOSYS; },
+    sock_shutdown() { return ERRNO.NOSYS; },
+    sock_accept() { return ERRNO.NOSYS; },
+  };
+
+  const join = chunks => {
+    const total = chunks.reduce((s, c) => s + c.length, 0);
+    const out = new Uint8Array(total); let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  };
+
+  return {
+    imports: { wasi_snapshot_preview1: wasi },
+    setMemory(m) { memory = m; },
+    files,
+    putFile,
+    getFile(p) { const e = files.get(normalizePath(p)); return e && e.type === 'file' ? e.data : null; },
+    stdoutBytes: () => join(stdoutChunks),
+    stderrBytes: () => join(stderrChunks),
+    stdout: () => dec.decode(join(stdoutChunks)),
+    stderr: () => dec.decode(join(stderrChunks)),
+  };
+}
+
+// Jalankan modul WASI sampai selesai; proc_exit(N) -> exitCode N.
+async function runWasm(moduleOrBytes, opts) {
+  const ctx = createWasi(opts);
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const inst = moduleOrBytes instanceof WebAssembly.Module
+    ? await WebAssembly.instantiate(moduleOrBytes, ctx.imports)
+    : (await WebAssembly.instantiate(moduleOrBytes, ctx.imports)).instance;
+  ctx.setMemory(inst.exports.memory);
+  let exitCode = 0;
+  try { inst.exports._start(); }
+  catch (e) {
+    if (e instanceof WasiExit) exitCode = e.code;
+    else throw e;
+  }
+  const t1 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  return { exitCode, stdout: ctx.stdout(), stderr: ctx.stderr(), files: ctx.files,
+           getFile: p => ctx.getFile(p), timeMs: t1 - t0 };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createWasi, runWasm, WasiExit };
+}
+
+/* ------------------------------------------------------------------ */
+/* Velocodex Example Cards                                             */
+/*                                                                     */
+/* Declarative markup for guide authors:                               */
+/*                                                                     */
+/*   <div class="velo-card" data-title="hello.velo">                   */
+/*     <script type="text/plain">                                      */
+/*   println("hello, velocity")                                        */
+/*     </script>                                                       */
+/*   </div>                                                            */
+/*                                                                     */
+/* The card becomes a live editor: Run compiles the code to wasm32     */
+/* with the real Velocodex compiler and executes it in the page;       */
+/* Cross-compile & download builds a native binary for the chosen      */
+/* target. The compiler payload (compiler-wasm.js next to this script, */
+/* compiler.wasm base64-encoded so the repo stays text-only) is loaded */
+/* LAZILY on the first Run/cross-compile and shared by every card on   */
+/* the page, so reading the page never pays the download.              */
+/* ------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') return; // Node tests use the shim only
+  var scriptSrc = (document.currentScript && document.currentScript.src) || '';
+  var base = scriptSrc.replace(/[^/]*$/, '');
+  var compilerUrl = base + 'compiler-wasm.js';
+  var compilerPromise = null;
+  var statuses = [];
+
+  function setAllStatus(text, cls) {
+    statuses.forEach(function (s) {
+      s.textContent = text;
+      s.className = 'velo-card-status' + (cls ? ' ' + cls : '');
+    });
+  }
+
+  function loadCompiler() {
+    if (!compilerPromise) {
+      setAllStatus('loading compiler (3.0 MiB, once)…', '');
+      compilerPromise = new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = compilerUrl;
+          s.onload = function () { resolve(window.__VELO_COMPILER_WASM_B64); };
+          s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
+          document.head.appendChild(s);
+        })
+        .then(function (b64) {
+          if (!b64) throw new Error('compiler payload missing');
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return WebAssembly.compile(bytes);
+        })
+        .then(function (mod) {
+          setAllStatus('compiler ready', 'ready');
+          return mod;
+        })
+        .catch(function (e) {
+          compilerPromise = null;
+          setAllStatus('compiler failed to load', 'error');
+          throw e;
+        });
+    }
+    return compilerPromise;
+  }
+
+  var TARGETS = {
+    wasm32: 'program.wasm',
+    windows_x64: 'program.exe',
+    linux_x64: 'program',
+    linux_arm64: 'program-arm64'
+  };
+
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KiB';
+    return (n / 1048576).toFixed(2) + ' MiB';
+  }
+  function fmtMs(ms) { return ms < 10 ? ms.toFixed(1) + ' ms' : Math.round(ms) + ' ms'; }
+
+  function dedent(text) {
+    var lines = text.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
+    var min = Infinity;
+    lines.forEach(function (l) {
+      if (l.trim()) min = Math.min(min, l.match(/^ */)[0].length);
+    });
+    if (min === Infinity) min = 0;
+    return lines.map(function (l) { return l.slice(min); }).join('\n') + '\n';
+  }
+
+  function hydrate(card) {
+    var src = card.querySelector('script[type="text/plain"]');
+    var code = src ? dedent(src.textContent) : '';
+    var title = card.getAttribute('data-title') || 'main.velo';
+    card.textContent = '';
+
+    var head = document.createElement('div');
+    head.className = 'velo-card-head';
+    head.innerHTML = '<span class="velo-card-dots" aria-hidden="true"><span></span><span></span><span></span></span>';
+    var titleEl = document.createElement('span');
+    titleEl.className = 'velo-card-title';
+    titleEl.textContent = title;
+    var status = document.createElement('span');
+    status.className = 'velo-card-status';
+    status.textContent = 'live example — compiler loads on first Run';
+    statuses.push(status);
+    head.appendChild(titleEl);
+    head.appendChild(status);
+
+    var editor = document.createElement('div');
+    editor.className = 'velo-editor';
+    var lines = document.createElement('div');
+    lines.className = 'velo-lines';
+    lines.setAttribute('aria-hidden', 'true');
+    var ta = document.createElement('textarea');
+    ta.className = 'velo-code';
+    ta.value = code;
+    ta.spellcheck = false;
+    ta.setAttribute('aria-label', 'Velocodex code, editable');
+    ta.rows = Math.max(3, Math.min(24, code.split('\n').length));
+    editor.appendChild(lines);
+    editor.appendChild(ta);
+
+    function syncLines() {
+      var n = ta.value.split('\n').length;
+      var s = '';
+      for (var i = 1; i <= n; i++) s += i + '\n';
+      lines.textContent = s;
+      lines.scrollTop = ta.scrollTop;
+    }
+    ta.addEventListener('input', syncLines);
+    ta.addEventListener('scroll', function () { lines.scrollTop = ta.scrollTop; });
+    ta.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var s = ta.selectionStart;
+        ta.setRangeText('    ', s, ta.selectionEnd, 'end');
+        syncLines();
+      }
+    });
+    syncLines();
+
+    var toolbar = document.createElement('div');
+    toolbar.className = 'velo-toolbar';
+    var runBtn = document.createElement('button');
+    runBtn.type = 'button';
+    runBtn.className = 'velo-btn velo-btn-run';
+    runBtn.textContent = '▶ Run';
+    var label = document.createElement('label');
+    label.className = 'velo-target-label';
+    label.textContent = 'Target';
+    var select = document.createElement('select');
+    select.className = 'velo-target';
+    Object.keys(TARGETS).forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t; o.textContent = t;
+      select.appendChild(o);
+    });
+    select.value = 'windows_x64';
+    label.appendChild(document.createTextNode(' '));
+    label.appendChild(select);
+    var dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'velo-btn';
+    dlBtn.textContent = 'Cross-compile & download';
+    var hint = document.createElement('span');
+    hint.className = 'velo-hint';
+    hint.innerHTML = '<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to Run';
+    toolbar.appendChild(runBtn);
+    toolbar.appendChild(label);
+    toolbar.appendChild(dlBtn);
+    toolbar.appendChild(hint);
+
+    var out = document.createElement('div');
+    out.className = 'velo-output';
+    out.hidden = true;
+    var outPre = document.createElement('pre');
+    var stats = document.createElement('div');
+    stats.className = 'velo-stats';
+    out.appendChild(outPre);
+    out.appendChild(stats);
+
+    card.appendChild(head);
+    card.appendChild(editor);
+    card.appendChild(toolbar);
+    card.appendChild(out);
+
+    function show(text, isErr, statPairs) {
+      out.hidden = false;
+      outPre.textContent = text || '(no output)';
+      outPre.className = isErr ? 'velo-err' : '';
+      stats.innerHTML = statPairs.map(function (p) {
+        return '<span>' + p[0] + ' <b></b></span>';
+      }).join('');
+      var bs = stats.querySelectorAll('b');
+      statPairs.forEach(function (p, i) { bs[i].textContent = p[1]; });
+    }
+
+    function compile(target) {
+      return loadCompiler().then(function (mod) {
+        return runWasm(mod, {
+          args: ['velocodex', 'build', 'main.velo', '-t', target, '-o', TARGETS[target]],
+          env: { VELOCODEX_NO_CACHE: '1' },
+          files: { 'main.velo': ta.value }
+        });
+      });
+    }
+
+    function busy(on) { runBtn.disabled = on; dlBtn.disabled = on; }
+
+    function run() {
+      busy(true);
+      var compileMs = 0, size = 0;
+      compile('wasm32').then(function (r) {
+        compileMs = r.timeMs;
+        if (r.exitCode !== 0) {
+          show((r.stderr || r.stdout).trim(), true,
+            [['compile', fmtMs(compileMs)], ['exit', String(r.exitCode)]]);
+          return null;
+        }
+        var bytes = r.getFile(TARGETS.wasm32);
+        size = bytes.length;
+        return runWasm(bytes, { args: ['program'] });
+      }).then(function (r) {
+        if (!r) return;
+        var text = r.stdout + (r.stderr ? r.stderr : '');
+        show(text.replace(/\n$/, ''), r.exitCode !== 0, [
+          ['compile', fmtMs(compileMs)],
+          ['output', fmtBytes(size)],
+          ['run', fmtMs(r.timeMs)],
+          ['exit', String(r.exitCode)]
+        ]);
+      }).catch(function (e) {
+        show(String(e && e.message || e), true, [['exit', 'error']]);
+      }).then(function () { busy(false); });
+    }
+
+    function download() {
+      busy(true);
+      var target = select.value;
+      compile(target).then(function (r) {
+        if (r.exitCode !== 0) {
+          show((r.stderr || r.stdout).trim(), true,
+            [['compile', fmtMs(r.timeMs)], ['exit', String(r.exitCode)]]);
+          return;
+        }
+        var bytes = r.getFile(TARGETS[target]);
+        var blob = new Blob([bytes], { type: 'application/octet-stream' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = TARGETS[target];
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        show('Downloaded ' + TARGETS[target] + ' (' + target + ') — a real native binary, cross-compiled in this tab.', false, [
+          ['compile', fmtMs(r.timeMs)],
+          ['output', fmtBytes(bytes.length)],
+          ['exit', '0']
+        ]);
+      }).catch(function (e) {
+        show(String(e && e.message || e), true, [['exit', 'error']]);
+      }).then(function () { busy(false); });
+    }
+
+    runBtn.addEventListener('click', run);
+    dlBtn.addEventListener('click', download);
+  }
+
+  function init() {
+    document.querySelectorAll('.velo-card').forEach(hydrate);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
