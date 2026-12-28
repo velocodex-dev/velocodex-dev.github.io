@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Velocodex — Pencet Compile (demo lokal)</title>
+<title>Velocodex — One Click. Your Compiler.</title>
 <style>
   :root { color-scheme: light dark; --fg:#1a1d21; --mut:#5c6670; --card:#f4f6f8; --line:#d8dee4; --acc:#2563eb; --ok:#15803d; --bad:#b91c1c; }
   @media (prefers-color-scheme: dark) { :root { --fg:#e6e9ec; --mut:#9aa4ad; --card:#1c2024; --line:#333a41; --acc:#60a5fa; --ok:#4ade80; --bad:#f87171; } }
@@ -26,16 +26,21 @@
 </style>
 </head>
 <body>
-<h1>Velocodex — Pencet Compile</h1>
-<p class="sub">Demo lokal distribusi compiler via wasm (desain 13): yang diunduh adalah
-benih <code>compiler.wasm</code> + arsip source; binary compiler untuk target Anda
-dibangun di browser ini dan diverifikasi hash-nya terhadap manifest.
-Manifest ditandatangani Ed25519 (kunci demo lokal terpin di halaman ini) dan diverifikasi sebelum compile.</p>
+<h1>Velocodex — One Click. Your Compiler.</h1>
+<p class="sub"><strong>100% self-hosting. No C. No LLVM. No other language.
+No other toolchain. Just Velocodex, built with Velocodex.</strong>
+Pick a channel and target, press Compile, and this page builds the exact
+compiler for your platform right in your browser — from a small
+<code>compiler.wasm</code> seed and the compressed Velocodex source.
+Every download and the finished binary are verified against the
+production-signed Ed25519 manifest before anything is offered for download.
+Repeat visits reuse the verified cache, and updates can arrive as small
+deltas instead of a full download.</p>
 
-<div class="card"><table id="info"><tr><td class="k">manifest</td><td>memuat…</td></tr></table></div>
+<div class="card"><table id="info"><tr><td class="k">manifest</td><td>loading…</td></tr></table></div>
 
 <div class="card">
-  <label>Kanal
+  <label>Channel
     <select id="channel">
       <option value="stable">stable</option>
       <option value="nightly">nightly</option>
@@ -53,20 +58,20 @@ Manifest ditandatangani Ed25519 (kunci demo lokal terpin di halaman ini) dan div
   <button id="compile">Compile</button>
   <div class="bar"><div id="progress"></div></div>
   <p id="log"></p>
-  <a id="download"><button type="button">Unduh binary terverifikasi</button></a>
+  <a id="download"><button type="button">Download verified binary</button></a>
 </div>
 
-<script src="wasi-shim.js"></script>
+<script src="wasi-shim.js?v=2"></script>
 <script>
 'use strict';
-// Fail-closed di setiap tahap: hash tidak cocok = berhenti, binary tidak
-// ditawarkan. Cache IndexedDB keyed hash: seed & arsip yang sama tidak
-// pernah diunduh dua kali; hash baru tidak pernah menyajikan byte basi.
+// Fail-closed at every step: a hash mismatch stops the build and no binary
+// is offered. The IndexedDB cache is keyed by hash, so the same seed and
+// archive are never downloaded twice and a new hash never serves stale bytes.
 const $ = id => document.getElementById(id);
-const fmt = n => n.toLocaleString('id-ID');
+const fmt = n => n.toLocaleString('en-US');
 let manifest = null;
-// Kunci produksi pemilik rilis terpin (demo lokal sudah retired dan
-// ditolak). Rotasi berikutnya: dual-sign active+next, lalu retired.
+// The release owner's production key is pinned here. Future rotations use
+// dual-signing (active + next) before the old key is retired.
 const PINNED_KEYS = [
   { spki: 'MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=', fingerprint: '02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa' },
 ];
@@ -80,17 +85,17 @@ function canonicalManifest(m) {
 }
 async function verifySignature(m) {
   if (!m.signature || m.signature.algorithm !== 'Ed25519') {
-    throw new Error('manifest tidak bertanda tangan Ed25519 (fail-closed)');
+    throw new Error('manifest is not Ed25519-signed (fail-closed)');
   }
   const pinned = PINNED_KEYS.find(k => k.fingerprint === m.signature.keyFingerprintSha256);
   if (!pinned) {
-    throw new Error('fingerprint kunci tidak cocok dengan kunci terpin (fail-closed)');
+    throw new Error('key fingerprint does not match the pinned production key (fail-closed)');
   }
   const key = await crypto.subtle.importKey('spki', b64ToBytes(pinned.spki),
     { name: 'Ed25519' }, false, ['verify']);
   const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key,
     b64ToBytes(m.signature.valueBase64), canonicalManifest(m));
-  if (!ok) throw new Error('tanda tangan manifest tidak valid (fail-closed)');
+  if (!ok) throw new Error('manifest signature is invalid (fail-closed)');
 }
 
 function log(msg, cls) {
@@ -110,7 +115,7 @@ async function sha256Hex(bytes) {
 async function verifyBytes(label, bytes, entry) {
   const got = await sha256Hex(bytes);
   if (bytes.length !== entry.size || got !== entry.sha256) {
-    throw new Error(`${label}: hash tidak cocok — diharapkan ${entry.sha256} (${fmt(entry.size)} B), diperoleh ${got} (${fmt(bytes.length)} B). Berhenti (fail-closed).`);
+    throw new Error(`${label}: hash mismatch — expected ${entry.sha256} (${fmt(entry.size)} B), got ${got} (${fmt(bytes.length)} B). Stopping (fail-closed).`);
   }
   return got;
 }
@@ -141,12 +146,12 @@ async function cachePut(key, bytes) {
       const req = db.transaction('bytes', 'readwrite').objectStore('bytes').put(bytes.buffer, key);
       req.onsuccess = resolve; req.onerror = () => reject(req.error);
     });
-  } catch { /* cache adalah optimasi, bukan kebenaran */ }
+  } catch { /* the cache is an optimization, not a source of truth */ }
 }
 
 async function fetchWithProgress(url, label, fromPct, toPct) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${label}: HTTP ${res.status} saat mengambil ${url}`);
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status} while fetching ${url}`);
   const total = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
   const chunks = []; let got = 0;
@@ -161,28 +166,28 @@ async function fetchWithProgress(url, label, fromPct, toPct) {
   return out;
 }
 
-// Ambil artefak: cache IndexedDB dulu (tetap diverifikasi hash), kalau
-// tidak ada / tidak cocok, unduh lalu verifikasi sebelum dipakai.
+// Fetch an artifact from the IndexedDB cache first (still hash-verified);
+// if it is missing or mismatched, download and verify it before use.
 async function getArtifact(label, entry, fromPct, toPct) {
   const key = `${label}:${entry.sha256}`;
   const cached = await cacheGet(key);
   if (cached) {
     try {
       await verifyBytes(label + ' (cache)', cached, entry);
-      log(`${label}: dari cache IndexedDB, hash cocok (${fmt(cached.length)} B)`);
+      log(`${label}: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
       progress(toPct);
       return cached;
-    } catch { log(`${label}: cache tidak cocok, unduh ulang`); }
+    } catch { log(`${label}: cache mismatch, downloading again`); }
   }
-  log(`${label}: unduh ${entry.file} (${fmt(entry.size)} B)…`);
+  log(`${label}: downloading ${entry.file} (${fmt(entry.size)} B)…`);
   const bytes = await fetchWithProgress(entry.file, label, fromPct, toPct);
   await verifyBytes(label, bytes, entry);
-  log(`${label}: hash cocok manifest ✓`, 'ok');
+  log(`${label}: hash matches the manifest ✓`, 'ok');
   await cachePut(key, bytes);
   return bytes;
 }
 
-// Ekstrak tar (ustar) hasil gunzip menjadi {path: Uint8Array}.
+// Extract a gunzipped ustar archive into {path: Uint8Array}.
 function parseTar(buf) {
   const files = {};
   const dec = new TextDecoder();
@@ -203,7 +208,7 @@ function parseTar(buf) {
 }
 async function gunzip(bytes) {
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error('Browser ini tidak punya DecompressionStream; arsip source tidak bisa dibuka di sini.');
+    throw new Error('This browser has no DecompressionStream, so the source archive cannot be opened here.');
   }
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -236,16 +241,16 @@ async function gzip(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-// --- Rantai delta multi-lompat dari cache (source + seed) --------------
-// Manifest bertanda tangan memuat deltaChain (source) dan seedDeltaChain
-// (binary VBD1). Halaman memprobe cache IndexedDB untuk titik awal rantai
-// mana pun yang dimiliki pengguna, memilih rencana dengan total unduhan
-// delta terkecil, lalu menerapkan lompat berurutan. Tiap lompat
-// fail-closed: file delta diverifikasi hash+ukuran manifest, meta di
-// dalam delta dicocokkan dengan entri manifest, hash asal dan hash hasil
-// tiap lompat wajib cocok. Gagal apa pun (termasuk tidak ada jalur dari
-// cache) = fallback unduhan penuh yang juga diverifikasi hash manifest;
-// byte yang tidak terverifikasi tidak pernah dipakai.
+// --- Multi-hop delta chains from cache (source + seed) -----------------
+// The signed manifest carries deltaChain (source) and seedDeltaChain
+// (VBD1 binary). The page probes the IndexedDB cache for any chain start
+// the user already has, picks the plan with the smallest total delta
+// download, then applies the hops in order. Every hop is fail-closed:
+// the delta file is verified against the manifest hash and size, the
+// metadata inside the delta must match the manifest entry, and both the
+// input and output hashes of each hop must match. Any failure (including
+// no path from cache) falls back to a full download that is also verified
+// against the manifest; unverified bytes are never used.
 function planChain(chain, fromField, toField, fromHash, toHash) {
   if (fromHash === toHash) return [];
   const byFrom = new Map((chain || []).map(e => [e[fromField], e]));
@@ -261,7 +266,7 @@ function planChain(chain, fromField, toField, fromHash, toHash) {
   }
   return plan;
 }
-// Kandidat titik awal dari cache, terurut total byte delta terkecil.
+// Cache starting-point candidates, sorted by smallest total delta bytes.
 function chainCandidates(chain, fromField, toField, toHash) {
   const starts = [...new Set((chain || []).map(e => e[fromField]))];
   return starts
@@ -271,21 +276,21 @@ function chainCandidates(chain, fromField, toField, toHash) {
     .sort((a, b) => a.total - b.total);
 }
 
-// Delta binary seed format VBD1 (sama bindelta.mjs): "VBD1" + u32le
-// panjang header + header JSON + ops varint (copy zigzag / literal) +
-// blob literal, keseluruhan digzip. Apply memeriksa batas tiap op.
+// VBD1 seed binary delta format (same as bindelta.mjs): "VBD1" + u32le
+// header length + JSON header + varint ops (zigzag copy / literal) +
+// literal blob, gzipped as a whole. Applying checks every op's bounds.
 function applyBinaryDelta(fromBytes, raw) {
   if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== 'VBD1') {
-    throw new Error('delta seed: magic VBD1 tidak ditemukan (fail-closed)');
+    throw new Error('seed delta: VBD1 magic not found (fail-closed)');
   }
   const headerLen = raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24);
   if (headerLen <= 0 || 8 + headerLen > raw.length) {
-    throw new Error('delta seed: header di luar batas (fail-closed)');
+    throw new Error('seed delta: header out of bounds (fail-closed)');
   }
   const meta = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + headerLen)));
   const opsStart = 8 + headerLen;
   if (meta.opsBytes < 0 || opsStart + meta.opsBytes > raw.length || meta.toSize < 0) {
-    throw new Error('delta seed: ops di luar batas (fail-closed)');
+    throw new Error('seed delta: ops out of bounds (fail-closed)');
   }
   const ops = raw.subarray(opsStart, opsStart + meta.opsBytes);
   const literals = raw.subarray(opsStart + meta.opsBytes);
@@ -294,16 +299,16 @@ function applyBinaryDelta(fromBytes, raw) {
   const varint = () => {
     let v = 0, shift = 1;
     for (;;) {
-      if (opPos >= ops.length) throw new Error('delta seed: ops terpotong (fail-closed)');
+      if (opPos >= ops.length) throw new Error('seed delta: truncated ops (fail-closed)');
       const b = ops[opPos++];
       v += (b % 128) * shift;
       if (b < 128) return v;
       shift *= 128;
-      if (shift > 2 ** 49) throw new Error('delta seed: varint terlalu besar (fail-closed)');
+      if (shift > 2 ** 49) throw new Error('seed delta: varint too large (fail-closed)');
     }
   };
   for (let k = 0; k < meta.opCount; k++) {
-    if (opPos >= ops.length) throw new Error('delta seed: ops terpotong (fail-closed)');
+    if (opPos >= ops.length) throw new Error('seed delta: truncated ops (fail-closed)');
     const kind = ops[opPos++];
     let off, len, src;
     if (kind === 0) {
@@ -318,31 +323,31 @@ function applyBinaryDelta(fromBytes, raw) {
       src = literals;
       litPos += len;
     } else {
-      throw new Error('delta seed: kind op tidak dikenal (fail-closed)');
+      throw new Error('seed delta: unknown op kind (fail-closed)');
     }
     if (off < 0 || len < 0 || off + len > src.length || pos + len > out.length) {
-      throw new Error('delta seed: op di luar batas (fail-closed)');
+      throw new Error('seed delta: op out of bounds (fail-closed)');
     }
     out.set(src.subarray(off, off + len), pos);
     pos += len;
   }
-  if (opPos !== ops.length) throw new Error('delta seed: sisa byte ops (fail-closed)');
-  if (pos !== meta.toSize) throw new Error('delta seed: ukuran hasil tidak cocok (fail-closed)');
+  if (opPos !== ops.length) throw new Error('seed delta: trailing op bytes (fail-closed)');
+  if (pos !== meta.toSize) throw new Error('seed delta: result size mismatch (fail-closed)');
   return { bytes: out, meta };
 }
 
-// Seed: cache tujuan -> rantai seedDeltaChain dari seed lama di cache ->
-// unduhan penuh. Hash tiap lompat + hash akhir wajib cocok manifest.
+// Seed: target cache -> seedDeltaChain from an older cached seed ->
+// full download. Every hop hash and the final hash must match the manifest.
 async function getSeed() {
   const entry = manifest.seed;
   const cached = await cacheGet(`seed:${entry.sha256}`);
   if (cached) {
     try {
       await verifyBytes('seed (cache)', cached, entry);
-      log(`seed: dari cache IndexedDB, hash cocok (${fmt(cached.length)} B)`);
+      log(`seed: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
       progress(35);
       return cached;
-    } catch { log('seed: cache tidak cocok, coba rantai delta / unduh ulang'); }
+    } catch { log('seed: cache mismatch, trying the delta chain / downloading again'); }
   }
   const chain = manifest.seedDeltaChain || [];
   for (const cand of chainCandidates(chain, 'fromSeedSha256', 'toSeedSha256', entry.sha256)) {
@@ -350,43 +355,46 @@ async function getSeed() {
     const prev = await cacheGet(`seed:${cand.fromHash}`);
     if (!prev || await sha256Hex(prev) !== cand.fromHash) continue;
     try {
-      log(`rantai delta seed: seed lama ada di cache, ${cand.plan.length} lompat, unduh delta ${fmt(cand.total)} B saja (seed penuh ${fmt(entry.size)} B)…`);
+      log(`seed delta chain: older seed found in cache, ${cand.plan.length} hops, downloading only ${fmt(cand.total)} B of deltas (full seed ${fmt(entry.size)} B)…`);
       let current = prev;
       for (let i = 0; i < cand.plan.length; i++) {
         const hop = cand.plan[i];
         const from = 5 + 28 * i / cand.plan.length, to = 5 + 28 * (i + 1) / cand.plan.length;
-        const deltaBytes = await fetchWithProgress(hop.file, 'delta seed', from, to);
-        await verifyBytes('delta seed ' + hop.file, deltaBytes, hop);
+        const deltaBytes = await fetchWithProgress(hop.file, 'seed delta', from, to);
+        await verifyBytes('seed delta ' + hop.file, deltaBytes, hop);
         const { bytes, meta } = applyBinaryDelta(current, await gunzip(deltaBytes));
         if (meta.fromSha256 !== hop.fromSeedSha256 || meta.toSha256 !== hop.toSeedSha256) {
-          throw new Error('meta delta seed tidak cocok entri manifest (fail-closed)');
+          throw new Error('seed delta metadata does not match the manifest entry (fail-closed)');
         }
         if (await sha256Hex(bytes) !== hop.toSeedSha256) {
-          throw new Error(`hash seed hasil lompat ${hop.fromVersion}->${hop.toVersion} tidak cocok (fail-closed)`);
+          throw new Error(`seed hash after hop ${hop.fromVersion}->${hop.toVersion} does not match (fail-closed)`);
         }
-        log(`delta seed lompat ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
+        log(`seed delta hop ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
         await cachePut(`seed:${hop.toSeedSha256}`, bytes);
         current = bytes;
       }
-      await verifyBytes('seed hasil rantai', current, entry);
-      log(`rantai delta seed diterapkan: ${cand.plan.length} lompat, hash seed cocok manifest ✓`, 'ok');
+      await verifyBytes('seed from delta chain', current, entry);
+      log(`seed delta chain applied: ${cand.plan.length} hops, seed hash matches the manifest ✓`, 'ok');
       progress(35);
       return current;
     } catch (e) {
-      log('rantai delta seed gagal (' + e.message + '), fallback seed penuh');
+      log('seed delta chain failed (' + e.message + '), falling back to the full seed');
       break;
     }
   }
   return getArtifact('seed', entry, 0, 35);
 }
 
-// Arsip source: cache tujuan (byte persis atau hasil rakitan ulang yang
-// hash tar-nya cocok — byte gzip bergantung kompresor, isi tar tidak)
-// -> rantai deltaChain dari arsip lama di cache -> unduhan penuh.
-// Rantai diterapkan di level tar agar lompat tengah tidak bergantung
-// byte gzip perantara; hash tar tiap lompat wajib cocok manifest.
+// Source archive: target cache (exact bytes, or a rebuilt archive whose
+// tar hash matches — gzip bytes depend on the compressor, tar content does
+// not) -> deltaChain from an older cached archive -> full download.
+// The chain is applied at tar level so middle hops do not depend on
+// intermediate gzip bytes; every hop's tar hash must match the manifest.
 async function cachedArchive(archiveHash, tarHash) {
-  const bytes = await cacheGet(`arsip source:${archiveHash}`);
+  // The legacy cache label is still read so existing verified caches and
+  // delta-chain starting points keep working after the English rename.
+  const bytes = await cacheGet(`source archive:${archiveHash}`)
+    || await cacheGet(`arsip source:${archiveHash}`);
   if (!bytes) return null;
   if (await sha256Hex(bytes) === archiveHash) return bytes;
   if (tarHash && await sha256Hex(await gunzip(bytes)) === tarHash) return bytes;
@@ -396,7 +404,7 @@ async function getSourceArchive() {
   const entry = manifest.source;
   const cached = await cachedArchive(entry.sha256, entry.tarSha256);
   if (cached) {
-    log(`arsip source: dari cache IndexedDB, hash cocok (${fmt(cached.length)} B)`);
+    log(`source archive: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
     progress(55);
     return cached;
   }
@@ -406,50 +414,50 @@ async function getSourceArchive() {
     const prev = await cachedArchive(cand.fromHash, cand.plan[0].fromTarSha256);
     if (!prev) continue;
     try {
-      log(`rantai delta source: arsip lama ada di cache, ${cand.plan.length} lompat, unduh delta ${fmt(cand.total)} B saja (arsip penuh ${fmt(entry.size)} B)…`);
+      log(`source delta chain: older archive found in cache, ${cand.plan.length} hops, downloading only ${fmt(cand.total)} B of deltas (full archive ${fmt(entry.size)} B)…`);
       const files = parseTar(await gunzip(prev));
       if (await sha256Hex(createTar(files)) !== cand.plan[0].fromTarSha256) {
-        throw new Error('hash tar arsip asal tidak cocok manifest (fail-closed)');
+        throw new Error('source archive tar hash does not match the manifest (fail-closed)');
       }
       for (let i = 0; i < cand.plan.length; i++) {
         const hop = cand.plan[i];
         const from = 35 + 18 * i / cand.plan.length, to = 35 + 18 * (i + 1) / cand.plan.length;
-        const deltaBytes = await fetchWithProgress(hop.file, 'delta source', from, to);
-        await verifyBytes('delta source ' + hop.file, deltaBytes, hop);
+        const deltaBytes = await fetchWithProgress(hop.file, 'source delta', from, to);
+        await verifyBytes('source delta ' + hop.file, deltaBytes, hop);
         const deltaFiles = parseTar(await gunzip(deltaBytes));
-        if (!deltaFiles['.delta.json']) throw new Error('delta source tanpa .delta.json (fail-closed)');
+        if (!deltaFiles['.delta.json']) throw new Error('source delta without .delta.json (fail-closed)');
         const meta = JSON.parse(new TextDecoder().decode(deltaFiles['.delta.json']));
         if (meta.fromArchiveSha256 !== hop.fromArchiveSha256 ||
             meta.toArchiveSha256 !== hop.toArchiveSha256 ||
             meta.fromTarSha256 !== hop.fromTarSha256 ||
             meta.toTarSha256 !== hop.toTarSha256) {
-          throw new Error('meta delta source tidak cocok entri manifest (fail-closed)');
+          throw new Error('source delta metadata does not match the manifest entry (fail-closed)');
         }
         for (const name of meta.deleted) delete files[name];
         for (const name of meta.changed) {
-          if (!deltaFiles[name]) throw new Error(`delta source: file berubah hilang ${name} (fail-closed)`);
+          if (!deltaFiles[name]) throw new Error(`source delta: changed file missing ${name} (fail-closed)`);
           files[name] = deltaFiles[name];
         }
         if (await sha256Hex(createTar(files)) !== hop.toTarSha256) {
-          throw new Error(`hash tar hasil lompat ${hop.fromVersion}->${hop.toVersion} tidak cocok (fail-closed)`);
+          throw new Error(`tar hash after hop ${hop.fromVersion}->${hop.toVersion} does not match (fail-closed)`);
         }
-        log(`delta source lompat ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
+        log(`source delta hop ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
       }
       const tar = createTar(files);
       if (entry.tarSha256 && await sha256Hex(tar) !== entry.tarSha256) {
-        throw new Error('hash tar arsip hasil rantai tidak cocok manifest (fail-closed)');
+        throw new Error('tar hash of the chained archive does not match the manifest (fail-closed)');
       }
       const rebuilt = await gzip(tar);
-      log(`rantai delta source diterapkan: ${cand.plan.length} lompat, hash tar cocok manifest ✓`, 'ok');
-      await cachePut(`arsip source:${entry.sha256}`, rebuilt);
+      log(`source delta chain applied: ${cand.plan.length} hops, tar hash matches the manifest ✓`, 'ok');
+      await cachePut(`source archive:${entry.sha256}`, rebuilt);
       progress(55);
       return rebuilt;
     } catch (e) {
-      log('rantai delta source gagal (' + e.message + '), fallback arsip penuh');
+      log('source delta chain failed (' + e.message + '), falling back to the full archive');
       break;
     }
   }
-  return getArtifact('arsip source', entry, 35, 55);
+  return getArtifact('source archive', entry, 35, 55);
 }
 
 async function loadManifest() {
@@ -460,22 +468,22 @@ async function loadManifest() {
   manifest = await res.json();
   await verifySignature(manifest);
   const rows = [
-    ['versi', `${manifest.name} ${manifest.version} (kanal ${manifest.channel})`],
+    ['version', `${manifest.name} ${manifest.version} (${manifest.channel} channel)`],
     ['seed', `${manifest.seed.file} — ${fmt(manifest.seed.size)} B, sha256 ${manifest.seed.sha256.slice(0, 16)}…`],
-    ['source', `${manifest.source.file} — ${fmt(manifest.source.size)} B, ${manifest.source.files} file, sha256 ${manifest.source.sha256.slice(0, 16)}…`],
-    ['tanda tangan', manifest.signatureStatus + ' ✓ Ed25519 ' + manifest.signature.keyFingerprintSha256.slice(0, 16) + '…'],
+    ['source', `${manifest.source.file} — ${fmt(manifest.source.size)} B, ${manifest.source.files} files, sha256 ${manifest.source.sha256.slice(0, 16)}…`],
+    ['signature', manifest.signatureStatus + ' ✓ Ed25519 ' + manifest.signature.keyFingerprintSha256.slice(0, 16) + '…'],
     ['seed_min', manifest.seedMin || '-'],
-    ['rantai delta source', manifest.deltaChain?.length
-      ? `${manifest.deltaChain.length} lompat dari ${manifest.deltaChain[0].fromVersion}, total ${fmt(manifest.deltaChain.reduce((s, e) => s + e.size, 0))} B (arsip penuh ${fmt(manifest.source.size)} B)`
+    ['source delta chain', manifest.deltaChain?.length
+      ? `${manifest.deltaChain.length} hops from ${manifest.deltaChain[0].fromVersion}, ${fmt(manifest.deltaChain.reduce((s, e) => s + e.size, 0))} B total (full archive ${fmt(manifest.source.size)} B)`
       : '-'],
-    ['rantai delta seed', manifest.seedDeltaChain?.length
-      ? `${manifest.seedDeltaChain.length} lompat dari ${manifest.seedDeltaChain[0].fromVersion}, total ${fmt(manifest.seedDeltaChain.reduce((s, e) => s + e.size, 0))} B (seed penuh ${fmt(manifest.seed.size)} B)`
+    ['seed delta chain', manifest.seedDeltaChain?.length
+      ? `${manifest.seedDeltaChain.length} hops from ${manifest.seedDeltaChain[0].fromVersion}, ${fmt(manifest.seedDeltaChain.reduce((s, e) => s + e.size, 0))} B total (full seed ${fmt(manifest.seed.size)} B)`
       : '-'],
   ];
   $('info').innerHTML = rows.map(([k, v]) =>
     `<tr><td class="k">${k}</td><td><code></code></td></tr>`).join('');
   [...$('info').querySelectorAll('code')].forEach((el, i) => el.textContent = rows[i][1]);
-  // Default target dari platform browser; target lain tetap satu klik.
+  // Default target from the browser platform; every other target is one click away.
   const ua = navigator.userAgent;
   $('target').value = /Windows/.test(ua) ? 'windows_x64'
     : /aarch64|arm64/i.test(ua) ? 'linux_arm64' : 'linux_x64';
@@ -488,6 +496,9 @@ async function compile() {
   $('log').innerHTML = '';
   progress(0);
   try {
+    if (typeof runWasm !== 'function') {
+      throw new Error('wasi-shim.js did not load (runWasm missing) — hard-refresh the page (Ctrl+F5) and press Compile again');
+    }
     if (!manifest) await loadManifest();
     const target = $('target').value;
     const entry = manifest.targets[target];
@@ -496,18 +507,18 @@ async function compile() {
     const seed = await getSeed();
     const archive = await getSourceArchive();
 
-    progress(60); log('buka arsip source…'); await paint();
+    progress(60); log('opening the source archive…'); await paint();
     const files = parseTar(await gunzip(archive));
     const count = Object.keys(files).length;
     if (count !== manifest.source.files) {
-      throw new Error(`arsip berisi ${count} file, manifest menyatakan ${manifest.source.files}. Berhenti.`);
+      throw new Error(`archive contains ${count} files, manifest declares ${manifest.source.files}. Stopping.`);
     }
-    log(`source: ${count} file selfhost+std`);
+    log(`source: ${count} selfhost+std files`);
 
-    progress(70); log('siapkan modul seed…'); await paint();
+    progress(70); log('preparing the seed module…'); await paint();
     const seedModule = await WebAssembly.compile(seed);
 
-    progress(78); log('compile compiler dari source (beberapa detik, tab sibuk)…'); await paint();
+    progress(78); log('building your compiler from source (a few seconds, tab busy)…'); await paint();
     const t0 = performance.now();
     const r = await runWasm(seedModule, {
       args: ['velocodex', 'build', 'selfhost/main.velo', '-t', target, '-o', target === 'windows_x64' ? 'out.exe' : 'out.bin'],
@@ -516,32 +527,32 @@ async function compile() {
     });
     const out = r.getFile('out.bin') || r.getFile('out.exe') || r.getFile('out.bin.exe');
     const ms = performance.now() - t0;
-    if (r.exitCode !== 0 || !out) throw new Error(`compile gagal exit=${r.exitCode}: ${r.stderr || r.stdout}`);
+    if (r.exitCode !== 0 || !out) throw new Error(`compile failed exit=${r.exitCode}: ${r.stderr || r.stdout}`);
 
-    progress(95); log(`compile selesai ${ms.toFixed(0)} ms, verifikasi hash hasil…`);
-    await verifyBytes('binary hasil', out, entry);
+    progress(95); log(`compile finished in ${ms.toFixed(0)} ms, verifying the result hash…`);
+    await verifyBytes('result binary', out, entry);
     progress(100);
-    log(`hash hasil cocok manifest ✓ ${entry.sha256}`, 'ok');
+    log(`result hash matches the manifest ✓ ${entry.sha256}`, 'ok');
     if (target === 'wasm32' && entry.sha256 === manifest.seed.sha256) {
-      log('fixpoint: hasil wasm32 byte-identik dengan seed ✓', 'ok');
+      log('fixpoint: the wasm32 result is byte-identical to the seed ✓', 'ok');
     }
     const url = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
     const a = $('download');
     a.href = url; a.download = entry.file; a.style.display = 'inline-block';
-    log(`siap unduh: ${entry.file} (${fmt(out.length)} B)`);
+    log(`ready to download: ${entry.file} (${fmt(out.length)} B)`);
   } catch (e) {
     progress(0);
-    log('GAGAL: ' + e.message, 'bad');
-    log('Binary tidak ditawarkan (fail-closed).', 'bad');
+    log('FAILED: ' + e.message, 'bad');
+    log('No binary is offered (fail-closed).', 'bad');
   } finally {
     btn.disabled = false;
   }
 }
 
 $('compile').addEventListener('click', compile);
-$('channel').addEventListener('change', () => loadManifest().catch(e => log('GAGAL: ' + e.message, 'bad')));
-loadManifest().catch(e => log('GAGAL memuat manifest: ' + e.message +
-  ' — halaman ini harus disajikan lewat HTTP (mis. python3 -m http.server), bukan file://', 'bad'));
+$('channel').addEventListener('change', () => loadManifest().catch(e => log('FAILED: ' + e.message, 'bad')));
+loadManifest().catch(e => log('FAILED to load the manifest: ' + e.message +
+  ' — this page must be served over HTTP (e.g. python3 -m http.server), not file://', 'bad'));
 </script>
 </body>
 </html>
