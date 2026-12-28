@@ -812,7 +812,13 @@ if (typeof module !== 'undefined' && module.exports) {
     ta.value = code;
     ta.spellcheck = false;
     ta.setAttribute('aria-label', 'Velocodex code, editable');
-    ta.rows = Math.max(3, Math.min(24, code.split('\n').length));
+    /* Auto-grow: the textarea is as tall as its content (up to 40
+       rows) and the page scrolls, so there is no internal scrollTop
+       for the overlay/gutter to chase. Internal scrolling only
+       returns past 40 lines. Manual resize is disabled in CSS: it
+       would fight the auto-grow height. */
+    var MAX_ROWS = 40;
+    ta.rows = Math.max(3, Math.min(MAX_ROWS, code.split('\n').length));
     /* Syntax colors render in a highlighted <pre> exactly behind the
        textarea; the textarea text itself is transparent and only the
        caret/selection show. Both share font metrics via CSS. */
@@ -838,7 +844,18 @@ if (typeof module !== 'undefined' && module.exports) {
       lines.textContent = s;
       /* Trailing newline keeps the last line's height in the overlay. */
       hl.innerHTML = highlightVelo(ta.value) + '\n';
+      /* Grow/shrink with the content: Enter, paste, and deletions all
+         land here via the input event (Tab calls syncLines directly).
+         Overlay (inset: 0) and gutter stretch to the same height. */
+      ta.rows = Math.max(3, Math.min(MAX_ROWS, n));
+      ta.classList.toggle('velo-scroll', n > MAX_ROWS);
       syncScroll();
+      /* The browser may adjust scrollTop to reveal the caret after
+         this handler runs; re-sync next frame so the overlay and
+         gutter never lag one adjustment behind. */
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(syncScroll);
+      }
     }
     ta.addEventListener('input', syncLines);
     ta.addEventListener('scroll', syncScroll);

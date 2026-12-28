@@ -71,8 +71,12 @@
 .velo-lines {
   flex: 0 0 46px; width: 46px; box-sizing: border-box;
   white-space: pre; text-align: right;
-  font-family: var(--mono); font-size: 0.88rem; line-height: 1.55;
-  padding: 14px 10px 14px 0;
+  /* Same metrics as the code layers so numbers stay on their lines. */
+  font-family: var(--mono); font-size: 0.88rem; font-weight: 400;
+  font-style: normal; line-height: 1.55;
+  letter-spacing: 0; word-spacing: 0;
+  font-kerning: none; font-variant-ligatures: none;
+  padding: 14px 10px 14px 0; margin: 0; border: 0;
   color: var(--velo-gutter); overflow: hidden; user-select: none;
 }
 /* Highlight overlay: the <pre> and textarea MUST share identical
@@ -102,10 +106,16 @@
 }
 .velo-card .velo-code {
   position: relative; display: block; width: 100%;
-  background: transparent; outline: none; resize: vertical;
+  background: transparent; outline: none;
+  /* Auto-grow height (rows follows the line count in JS); manual
+     resize would fight it. No internal vertical scroll up to 40
+     lines, so overlay/gutter/caret cannot drift apart on Enter;
+     horizontal scroll stays for long lines. */
+  resize: none;
   color: transparent; caret-color: var(--accent);
-  overflow: auto;
+  overflow-x: auto; overflow-y: hidden;
 }
+.velo-card .velo-code.velo-scroll { overflow-y: auto; }
 .velo-code::selection { background: rgba(79, 93, 255, 0.35); }
 .velo-card .velo-highlight .tok-kw { color: var(--velo-tok-kw); }
 .velo-card .velo-highlight .tok-fn { color: var(--velo-tok-fn); }
