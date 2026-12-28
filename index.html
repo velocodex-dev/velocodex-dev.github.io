@@ -412,15 +412,551 @@ for i in 1..<4:
         <div class="cta reveal">
           <span class="eyebrow" style="justify-content:center">The new way to ship a compiler</span>
           <h2>One click. Your compiler.</h2>
-          <p>100% self-hosting. No C. No LLVM. No other language. No other toolchain. Just Velocodex, built with Velocodex &mdash; the same single compiler that powers the live examples above compiles the latest release for your machine, right here. Pick a target, press Compile, download your compiler. Verified, cached, and ready in seconds.</p>
-          <div class="hero-cta" style="justify-content:center">
-            <a class="btn primary" href="ship/">Compile yours now</a>
-            <a class="btn" href="#download">Or download a release</a>
+          <p>100% self-hosting. No C. No LLVM. No other language. No other toolchain. Just Velocodex, built with Velocodex &mdash; the same single compiler that powers the live examples above builds the latest release for your machine, right here on this page. Pick a channel and target, press Compile, download your compiler. Every byte is verified against the production-signed manifest, and repeat visits reuse the verified cache.</p>
+          <div class="ship-embed">
+            <table id="ship-info"><tr><td class="k">manifest</td><td>loading&hellip;</td></tr></table>
+            <div class="ship-controls">
+              <label>Channel
+                <select id="ship-channel">
+                  <option value="stable">stable</option>
+                  <option value="nightly">nightly</option>
+                  <option value="commit">commit</option>
+                </select>
+              </label>
+              <label>Target
+                <select id="ship-target">
+                  <option value="windows_x64">windows_x64 (.exe)</option>
+                  <option value="linux_x64">linux_x64</option>
+                  <option value="linux_arm64">linux_arm64</option>
+                  <option value="wasm32">wasm32 (compiler.wasm)</option>
+                </select>
+              </label>
+              <button class="btn primary" id="ship-compile" type="button">Compile</button>
+            </div>
+            <div class="ship-bar"><div id="ship-progress"></div></div>
+            <p id="ship-log"></p>
+            <a id="ship-download" class="btn primary" style="display:none">Download verified binary</a>
           </div>
-          <p class="fine">Windows x64 &middot; Linux x64 &middot; Linux ARM64 &middot; wasm32</p>
+          <p class="fine">Windows x64 &middot; Linux x64 &middot; Linux ARM64 &middot; wasm32 &middot; verified, cached, ready in seconds</p>
         </div>
       </div>
     </section>
+    <style>
+      .ship-embed { text-align:left; max-width:44rem; margin:1.4rem auto 0; }
+      .ship-embed table { border-collapse:collapse; width:100%; font-size:.9rem; margin-bottom:1rem; }
+      .ship-embed td { padding:.25rem .5rem .25rem 0; vertical-align:top; }
+      .ship-embed td.k { color:var(--muted); white-space:nowrap; }
+      .ship-embed code { font-size:.82em; word-break:break-all; }
+      .ship-controls { display:flex; flex-wrap:wrap; gap:.8rem; align-items:end; }
+      .ship-controls label { display:flex; flex-direction:column; gap:.3rem; font-size:.85rem; color:var(--text-soft); }
+      .ship-controls select { font-size:1rem; padding:.5rem .8rem; border-radius:.45rem; border:1px solid var(--line); background:var(--surface); color:var(--text); }
+      .ship-controls button:disabled { opacity:.45; cursor:wait; }
+      .ship-bar { height:.55rem; background:var(--line); border-radius:1rem; overflow:hidden; margin:.8rem 0; }
+      .ship-bar > div { height:100%; width:0%; background:var(--accent); transition:width .25s; }
+      #ship-log { font-family:var(--mono); font-size:.85rem; white-space:pre-wrap; margin:0; }
+      #ship-log .ok { color:var(--accent-2); }
+      #ship-log .bad { color:#e5484d; font-weight:600; }
+      #ship-download { margin-top:.8rem; }
+    </style>
+    <script>
+    (() => {
+'use strict';
+// Fail-closed at every step: a hash mismatch stops the build and no binary
+// is offered. The IndexedDB cache is keyed by hash, so the same seed and
+// archive are never downloaded twice and a new hash never serves stale bytes.
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+let manifest = null;
+// The release owner's production key is pinned here. Future rotations use
+// dual-signing (active + next) before the old key is retired.
+const PINNED_KEYS = [
+  { spki: 'MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=', fingerprint: '02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa' },
+];
+const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+function canonicalManifest(m) {
+  const copy = { ...m }; delete copy.signature; delete copy.signatureStatus;
+  const sort = v => Array.isArray(v) ? v.map(sort)
+    : (v && typeof v === 'object')
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort(v[k])])) : v;
+  return new TextEncoder().encode(JSON.stringify(sort(copy)));
+}
+async function verifySignature(m) {
+  if (!m.signature || m.signature.algorithm !== 'Ed25519') {
+    throw new Error('manifest is not Ed25519-signed (fail-closed)');
+  }
+  const pinned = PINNED_KEYS.find(k => k.fingerprint === m.signature.keyFingerprintSha256);
+  if (!pinned) {
+    throw new Error('key fingerprint does not match the pinned production key (fail-closed)');
+  }
+  const key = await crypto.subtle.importKey('spki', b64ToBytes(pinned.spki),
+    { name: 'Ed25519' }, false, ['verify']);
+  const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key,
+    b64ToBytes(m.signature.valueBase64), canonicalManifest(m));
+  if (!ok) throw new Error('manifest signature is invalid (fail-closed)');
+}
+
+function log(msg, cls) {
+  const el = $('ship-log');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+}
+function progress(pct) { $('ship-progress').style.width = pct + '%'; }
+const paint = () => new Promise(r => setTimeout(r, 30));
+
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function verifyBytes(label, bytes, entry) {
+  const got = await sha256Hex(bytes);
+  if (bytes.length !== entry.size || got !== entry.sha256) {
+    throw new Error(`${label}: hash mismatch — expected ${entry.sha256} (${fmt(entry.size)} B), got ${got} (${fmt(bytes.length)} B). Stopping (fail-closed).`);
+  }
+  return got;
+}
+
+// IndexedDB cache keyed hash.
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('velocodex-ship-compiler', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('bytes');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function cacheGet(key) {
+  try {
+    const db = await idb();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction('bytes').objectStore('bytes').get(key);
+      req.onsuccess = () => resolve(req.result ? new Uint8Array(req.result) : null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch { return null; }
+}
+async function cachePut(key, bytes) {
+  try {
+    const db = await idb();
+    await new Promise((resolve, reject) => {
+      const req = db.transaction('bytes', 'readwrite').objectStore('bytes').put(bytes.buffer, key);
+      req.onsuccess = resolve; req.onerror = () => reject(req.error);
+    });
+  } catch { /* the cache is an optimization, not a source of truth */ }
+}
+
+async function fetchWithProgress(url, label, fromPct, toPct) {
+  const res = await fetch('ship/' + url);
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status} while fetching ${url}`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const reader = res.body.getReader();
+  const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    if (total) progress(fromPct + (toPct - fromPct) * got / total);
+  }
+  const out = new Uint8Array(got); let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
+}
+
+// Fetch an artifact from the IndexedDB cache first (still hash-verified);
+// if it is missing or mismatched, download and verify it before use.
+async function getArtifact(label, entry, fromPct, toPct) {
+  const key = `${label}:${entry.sha256}`;
+  const cached = await cacheGet(key);
+  if (cached) {
+    try {
+      await verifyBytes(label + ' (cache)', cached, entry);
+      log(`${label}: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
+      progress(toPct);
+      return cached;
+    } catch { log(`${label}: cache mismatch, downloading again`); }
+  }
+  log(`${label}: downloading ${entry.file} (${fmt(entry.size)} B)…`);
+  const bytes = await fetchWithProgress(entry.file, label, fromPct, toPct);
+  await verifyBytes(label, bytes, entry);
+  log(`${label}: hash matches the manifest ✓`, 'ok');
+  await cachePut(key, bytes);
+  return bytes;
+}
+
+// Extract a gunzipped ustar archive into {path: Uint8Array}.
+function parseTar(buf) {
+  const files = {};
+  const dec = new TextDecoder();
+  const str = (start, len) => dec.decode(buf.subarray(start, start + len)).replace(/\0.*$/, '');
+  let off = 0;
+  while (off + 512 <= buf.length) {
+    if (buf.subarray(off, off + 512).every(b => b === 0)) break;
+    let name = str(off, 100);
+    const prefix = str(off + 345, 155);
+    if (prefix) name = prefix + '/' + name;
+    const size = parseInt(str(off + 124, 12).trim() || '0', 8);
+    const type = String.fromCharCode(buf[off + 156]);
+    off += 512;
+    if (type === '0' || type === '\0') files[name] = buf.slice(off, off + size);
+    off += Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+async function gunzip(bytes) {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('This browser has no DecompressionStream, so the source archive cannot be opened here.');
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function createTar(files) {
+  const chunks = [];
+  const enc = new TextEncoder();
+  for (const name of Object.keys(files).sort()) {
+    const data = files[name];
+    const header = new Uint8Array(512);
+    const put = (str, off, len) => header.set(enc.encode(str).subarray(0, len), off);
+    const octal = (v, w) => v.toString(8).padStart(w - 1, '0').slice(-(w - 1)) + '\0';
+    put(name, 0, 100); put(octal(0o644, 8), 100, 8); put(octal(0, 8), 108, 8);
+    put(octal(0, 8), 116, 8); put(octal(data.length, 12), 124, 12);
+    put(octal(0, 12), 136, 12); put('        ', 148, 8); put('0', 156, 1);
+    put('ustar\0', 257, 6); put('00', 263, 2);
+    let sum = 0; for (const b of header) sum += b;
+    put(sum.toString(8).padStart(6, '0') + '\0 ', 148, 8);
+    chunks.push(header, data);
+    const pad = (512 - (data.length % 512)) % 512;
+    if (pad) chunks.push(new Uint8Array(pad));
+  }
+  chunks.push(new Uint8Array(1024));
+  const out = new Uint8Array(chunks.reduce((s, c) => s + c.length, 0));
+  let off = 0; for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
+}
+async function gzip(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+// --- Multi-hop delta chains from cache (source + seed) -----------------
+// The signed manifest carries deltaChain (source) and seedDeltaChain
+// (VBD1 binary). The page probes the IndexedDB cache for any chain start
+// the user already has, picks the plan with the smallest total delta
+// download, then applies the hops in order. Every hop is fail-closed:
+// the delta file is verified against the manifest hash and size, the
+// metadata inside the delta must match the manifest entry, and both the
+// input and output hashes of each hop must match. Any failure (including
+// no path from cache) falls back to a full download that is also verified
+// against the manifest; unverified bytes are never used.
+function planChain(chain, fromField, toField, fromHash, toHash) {
+  if (fromHash === toHash) return [];
+  const byFrom = new Map((chain || []).map(e => [e[fromField], e]));
+  const plan = [];
+  const seen = new Set();
+  let cur = fromHash;
+  while (cur !== toHash) {
+    const hop = byFrom.get(cur);
+    if (!hop || seen.has(cur)) return null;
+    seen.add(cur);
+    plan.push(hop);
+    cur = hop[toField];
+  }
+  return plan;
+}
+// Cache starting-point candidates, sorted by smallest total delta bytes.
+function chainCandidates(chain, fromField, toField, toHash) {
+  const starts = [...new Set((chain || []).map(e => e[fromField]))];
+  return starts
+    .map(fromHash => ({ fromHash, plan: planChain(chain, fromField, toField, fromHash, toHash) }))
+    .filter(c => c.plan && c.plan.length > 0)
+    .map(c => ({ ...c, total: c.plan.reduce((s, e) => s + e.size, 0) }))
+    .sort((a, b) => a.total - b.total);
+}
+
+// VBD1 seed binary delta format (same as bindelta.mjs): "VBD1" + u32le
+// header length + JSON header + varint ops (zigzag copy / literal) +
+// literal blob, gzipped as a whole. Applying checks every op's bounds.
+function applyBinaryDelta(fromBytes, raw) {
+  if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== 'VBD1') {
+    throw new Error('seed delta: VBD1 magic not found (fail-closed)');
+  }
+  const headerLen = raw[4] | (raw[5] << 8) | (raw[6] << 16) | (raw[7] << 24);
+  if (headerLen <= 0 || 8 + headerLen > raw.length) {
+    throw new Error('seed delta: header out of bounds (fail-closed)');
+  }
+  const meta = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + headerLen)));
+  const opsStart = 8 + headerLen;
+  if (meta.opsBytes < 0 || opsStart + meta.opsBytes > raw.length || meta.toSize < 0) {
+    throw new Error('seed delta: ops out of bounds (fail-closed)');
+  }
+  const ops = raw.subarray(opsStart, opsStart + meta.opsBytes);
+  const literals = raw.subarray(opsStart + meta.opsBytes);
+  const out = new Uint8Array(meta.toSize);
+  let pos = 0, opPos = 0, prevCopyEnd = 0, litPos = 0;
+  const varint = () => {
+    let v = 0, shift = 1;
+    for (;;) {
+      if (opPos >= ops.length) throw new Error('seed delta: truncated ops (fail-closed)');
+      const b = ops[opPos++];
+      v += (b % 128) * shift;
+      if (b < 128) return v;
+      shift *= 128;
+      if (shift > 2 ** 49) throw new Error('seed delta: varint too large (fail-closed)');
+    }
+  };
+  for (let k = 0; k < meta.opCount; k++) {
+    if (opPos >= ops.length) throw new Error('seed delta: truncated ops (fail-closed)');
+    const kind = ops[opPos++];
+    let off, len, src;
+    if (kind === 0) {
+      const z = varint();
+      off = prevCopyEnd + (z % 2 === 0 ? z / 2 : -(z + 1) / 2);
+      len = varint();
+      src = fromBytes;
+      prevCopyEnd = off + len;
+    } else if (kind === 1) {
+      off = litPos;
+      len = varint();
+      src = literals;
+      litPos += len;
+    } else {
+      throw new Error('seed delta: unknown op kind (fail-closed)');
+    }
+    if (off < 0 || len < 0 || off + len > src.length || pos + len > out.length) {
+      throw new Error('seed delta: op out of bounds (fail-closed)');
+    }
+    out.set(src.subarray(off, off + len), pos);
+    pos += len;
+  }
+  if (opPos !== ops.length) throw new Error('seed delta: trailing op bytes (fail-closed)');
+  if (pos !== meta.toSize) throw new Error('seed delta: result size mismatch (fail-closed)');
+  return { bytes: out, meta };
+}
+
+// Seed: target cache -> seedDeltaChain from an older cached seed ->
+// full download. Every hop hash and the final hash must match the manifest.
+async function getSeed() {
+  const entry = manifest.seed;
+  const cached = await cacheGet(`seed:${entry.sha256}`);
+  if (cached) {
+    try {
+      await verifyBytes('seed (cache)', cached, entry);
+      log(`seed: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
+      progress(35);
+      return cached;
+    } catch { log('seed: cache mismatch, trying the delta chain / downloading again'); }
+  }
+  const chain = manifest.seedDeltaChain || [];
+  for (const cand of chainCandidates(chain, 'fromSeedSha256', 'toSeedSha256', entry.sha256)) {
+    if (cand.total >= entry.size) continue;
+    const prev = await cacheGet(`seed:${cand.fromHash}`);
+    if (!prev || await sha256Hex(prev) !== cand.fromHash) continue;
+    try {
+      log(`seed delta chain: older seed found in cache, ${cand.plan.length} hops, downloading only ${fmt(cand.total)} B of deltas (full seed ${fmt(entry.size)} B)…`);
+      let current = prev;
+      for (let i = 0; i < cand.plan.length; i++) {
+        const hop = cand.plan[i];
+        const from = 5 + 28 * i / cand.plan.length, to = 5 + 28 * (i + 1) / cand.plan.length;
+        const deltaBytes = await fetchWithProgress(hop.file, 'seed delta', from, to);
+        await verifyBytes('seed delta ' + hop.file, deltaBytes, hop);
+        const { bytes, meta } = applyBinaryDelta(current, await gunzip(deltaBytes));
+        if (meta.fromSha256 !== hop.fromSeedSha256 || meta.toSha256 !== hop.toSeedSha256) {
+          throw new Error('seed delta metadata does not match the manifest entry (fail-closed)');
+        }
+        if (await sha256Hex(bytes) !== hop.toSeedSha256) {
+          throw new Error(`seed hash after hop ${hop.fromVersion}->${hop.toVersion} does not match (fail-closed)`);
+        }
+        log(`seed delta hop ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
+        await cachePut(`seed:${hop.toSeedSha256}`, bytes);
+        current = bytes;
+      }
+      await verifyBytes('seed from delta chain', current, entry);
+      log(`seed delta chain applied: ${cand.plan.length} hops, seed hash matches the manifest ✓`, 'ok');
+      progress(35);
+      return current;
+    } catch (e) {
+      log('seed delta chain failed (' + e.message + '), falling back to the full seed');
+      break;
+    }
+  }
+  return getArtifact('seed', entry, 0, 35);
+}
+
+// Source archive: target cache (exact bytes, or a rebuilt archive whose
+// tar hash matches — gzip bytes depend on the compressor, tar content does
+// not) -> deltaChain from an older cached archive -> full download.
+// The chain is applied at tar level so middle hops do not depend on
+// intermediate gzip bytes; every hop's tar hash must match the manifest.
+async function cachedArchive(archiveHash, tarHash) {
+  // The legacy cache label is still read so existing verified caches and
+  // delta-chain starting points keep working after the English rename.
+  const bytes = await cacheGet(`source archive:${archiveHash}`)
+    || await cacheGet(`arsip source:${archiveHash}`);
+  if (!bytes) return null;
+  if (await sha256Hex(bytes) === archiveHash) return bytes;
+  if (tarHash && await sha256Hex(await gunzip(bytes)) === tarHash) return bytes;
+  return null;
+}
+async function getSourceArchive() {
+  const entry = manifest.source;
+  const cached = await cachedArchive(entry.sha256, entry.tarSha256);
+  if (cached) {
+    log(`source archive: from IndexedDB cache, hash verified (${fmt(cached.length)} B)`);
+    progress(55);
+    return cached;
+  }
+  const chain = manifest.deltaChain || (manifest.delta ? [manifest.delta] : []);
+  for (const cand of chainCandidates(chain, 'fromArchiveSha256', 'toArchiveSha256', entry.sha256)) {
+    if (cand.total >= entry.size) continue;
+    const prev = await cachedArchive(cand.fromHash, cand.plan[0].fromTarSha256);
+    if (!prev) continue;
+    try {
+      log(`source delta chain: older archive found in cache, ${cand.plan.length} hops, downloading only ${fmt(cand.total)} B of deltas (full archive ${fmt(entry.size)} B)…`);
+      const files = parseTar(await gunzip(prev));
+      if (await sha256Hex(createTar(files)) !== cand.plan[0].fromTarSha256) {
+        throw new Error('source archive tar hash does not match the manifest (fail-closed)');
+      }
+      for (let i = 0; i < cand.plan.length; i++) {
+        const hop = cand.plan[i];
+        const from = 35 + 18 * i / cand.plan.length, to = 35 + 18 * (i + 1) / cand.plan.length;
+        const deltaBytes = await fetchWithProgress(hop.file, 'source delta', from, to);
+        await verifyBytes('source delta ' + hop.file, deltaBytes, hop);
+        const deltaFiles = parseTar(await gunzip(deltaBytes));
+        if (!deltaFiles['.delta.json']) throw new Error('source delta without .delta.json (fail-closed)');
+        const meta = JSON.parse(new TextDecoder().decode(deltaFiles['.delta.json']));
+        if (meta.fromArchiveSha256 !== hop.fromArchiveSha256 ||
+            meta.toArchiveSha256 !== hop.toArchiveSha256 ||
+            meta.fromTarSha256 !== hop.fromTarSha256 ||
+            meta.toTarSha256 !== hop.toTarSha256) {
+          throw new Error('source delta metadata does not match the manifest entry (fail-closed)');
+        }
+        for (const name of meta.deleted) delete files[name];
+        for (const name of meta.changed) {
+          if (!deltaFiles[name]) throw new Error(`source delta: changed file missing ${name} (fail-closed)`);
+          files[name] = deltaFiles[name];
+        }
+        if (await sha256Hex(createTar(files)) !== hop.toTarSha256) {
+          throw new Error(`tar hash after hop ${hop.fromVersion}->${hop.toVersion} does not match (fail-closed)`);
+        }
+        log(`source delta hop ${i + 1}/${cand.plan.length}: ${hop.fromVersion} -> ${hop.toVersion} (${fmt(hop.size)} B) ✓`);
+      }
+      const tar = createTar(files);
+      if (entry.tarSha256 && await sha256Hex(tar) !== entry.tarSha256) {
+        throw new Error('tar hash of the chained archive does not match the manifest (fail-closed)');
+      }
+      const rebuilt = await gzip(tar);
+      log(`source delta chain applied: ${cand.plan.length} hops, tar hash matches the manifest ✓`, 'ok');
+      await cachePut(`source archive:${entry.sha256}`, rebuilt);
+      progress(55);
+      return rebuilt;
+    } catch (e) {
+      log('source delta chain failed (' + e.message + '), falling back to the full archive');
+      break;
+    }
+  }
+  return getArtifact('source archive', entry, 35, 55);
+}
+
+async function loadManifest() {
+  const channel = $('ship-channel').value;
+  const url = `ship/channels/${channel}.json`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ': HTTP ' + res.status);
+  manifest = await res.json();
+  await verifySignature(manifest);
+  const rows = [
+    ['version', `${manifest.name} ${manifest.version} (${manifest.channel} channel)`],
+    ['seed', `${manifest.seed.file} — ${fmt(manifest.seed.size)} B, sha256 ${manifest.seed.sha256.slice(0, 16)}…`],
+    ['source', `${manifest.source.file} — ${fmt(manifest.source.size)} B, ${manifest.source.files} files, sha256 ${manifest.source.sha256.slice(0, 16)}…`],
+    ['signature', manifest.signatureStatus + ' ✓ Ed25519 ' + manifest.signature.keyFingerprintSha256.slice(0, 16) + '…'],
+    ['seed_min', manifest.seedMin || '-'],
+    ['source delta chain', manifest.deltaChain?.length
+      ? `${manifest.deltaChain.length} hops from ${manifest.deltaChain[0].fromVersion}, ${fmt(manifest.deltaChain.reduce((s, e) => s + e.size, 0))} B total (full archive ${fmt(manifest.source.size)} B)`
+      : '-'],
+    ['seed delta chain', manifest.seedDeltaChain?.length
+      ? `${manifest.seedDeltaChain.length} hops from ${manifest.seedDeltaChain[0].fromVersion}, ${fmt(manifest.seedDeltaChain.reduce((s, e) => s + e.size, 0))} B total (full seed ${fmt(manifest.seed.size)} B)`
+      : '-'],
+  ];
+  $('ship-info').innerHTML = rows.map(([k, v]) =>
+    `<tr><td class="k">${k}</td><td><code></code></td></tr>`).join('');
+  [...$('ship-info').querySelectorAll('code')].forEach((el, i) => el.textContent = rows[i][1]);
+  // Default target from the browser platform; every other target is one click away.
+  const ua = navigator.userAgent;
+  $('ship-target').value = /Windows/.test(ua) ? 'windows_x64'
+    : /aarch64|arm64/i.test(ua) ? 'linux_arm64' : 'linux_x64';
+}
+
+async function compile() {
+  const btn = $('ship-compile');
+  btn.disabled = true;
+  $('ship-download').style.display = 'none';
+  $('ship-log').innerHTML = '';
+  progress(0);
+  try {
+    if (typeof runWasm !== 'function') {
+      throw new Error('wasi-shim.js did not load (runWasm missing) — hard-refresh the page (Ctrl+F5) and press Compile again');
+    }
+    if (!manifest) await loadManifest();
+    const target = $('ship-target').value;
+    const entry = manifest.targets[target];
+    log(`target ${target} → ${entry.file} (${fmt(entry.size)} B)`);
+
+    const seed = await getSeed();
+    const archive = await getSourceArchive();
+
+    progress(60); log('opening the source archive…'); await paint();
+    const files = parseTar(await gunzip(archive));
+    const count = Object.keys(files).length;
+    if (count !== manifest.source.files) {
+      throw new Error(`archive contains ${count} files, manifest declares ${manifest.source.files}. Stopping.`);
+    }
+    log(`source: ${count} selfhost+std files`);
+
+    progress(70); log('preparing the seed module…'); await paint();
+    const seedModule = await WebAssembly.compile(seed);
+
+    progress(78); log('building your compiler from source (a few seconds, tab busy)…'); await paint();
+    const t0 = performance.now();
+    const r = await runWasm(seedModule, {
+      args: ['velocodex', 'build', 'selfhost/main.velo', '-t', target, '-o', target === 'windows_x64' ? 'out.exe' : 'out.bin'],
+      env: { VELOCODEX_NO_CACHE: '1' },
+      files,
+    });
+    const out = r.getFile('out.bin') || r.getFile('out.exe') || r.getFile('out.bin.exe');
+    const ms = performance.now() - t0;
+    if (r.exitCode !== 0 || !out) throw new Error(`compile failed exit=${r.exitCode}: ${r.stderr || r.stdout}`);
+
+    progress(95); log(`compile finished in ${ms.toFixed(0)} ms, verifying the result hash…`);
+    await verifyBytes('result binary', out, entry);
+    progress(100);
+    log(`result hash matches the manifest ✓ ${entry.sha256}`, 'ok');
+    if (target === 'wasm32' && entry.sha256 === manifest.seed.sha256) {
+      log('fixpoint: the wasm32 result is byte-identical to the seed ✓', 'ok');
+    }
+    const url = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
+    const a = $('ship-download');
+    a.href = url; a.download = entry.file; a.style.display = 'inline-block';
+    log(`ready to download: ${entry.file} (${fmt(out.length)} B)`);
+  } catch (e) {
+    progress(0);
+    log('FAILED: ' + e.message, 'bad');
+    log('No binary is offered (fail-closed).', 'bad');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('ship-compile').addEventListener('click', compile);
+$('ship-channel').addEventListener('change', () => loadManifest().catch(e => log('FAILED: ' + e.message, 'bad')));
+let manifestStarted = false;
+const startManifest = () => { if (!manifestStarted) { manifestStarted = true;
+  loadManifest().catch(e => log('FAILED to load the manifest: ' + e.message, 'bad')); } };
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); startManifest(); } }, { rootMargin: '600px' });
+  io.observe($('ship-compile'));
+} else startManifest();
+    })();
+    </script>
   </main>
 
   <footer class="site-footer">
