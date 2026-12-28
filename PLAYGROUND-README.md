@@ -7,10 +7,10 @@ visitor's browser. No server, no install.
 
 - `assets/velo-playground.css` + `assets/velo-playground.js` — the card
   component and a pure-JavaScript WASI Preview 1 shim (in-memory filesystem).
-- `assets/compiler-wasm.js` — the Velocodex compiler itself (3.0 MiB,
+- `assets/compiler-wasm.js` — the Velocodex 0.3.0 compiler itself (3.7 MiB,
   standard library embedded), gzip-compressed then base64-encoded so this
-  repo stays text-only and the asset itself is about 1.3 MiB (about
-  1.0 MiB on the wire). It is loaded **lazily** and shared by every card
+  repo stays text-only and the asset itself is about 1.7 MiB (about
+  1.2 MiB on the wire). It is loaded **lazily** and shared by every card
   on the page: preparation starts when a card nears the viewport (or on
   hover/focus intent), and every card shows a slim progress bar with a
   real percentage while the payload streams in, so the first Run is not

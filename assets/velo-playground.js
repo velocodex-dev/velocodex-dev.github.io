@@ -570,7 +570,7 @@ if (typeof module !== 'undefined' && module.exports) {
      bytes, so this is the honest denominator for download progress
      (Content-Length is the gzip transport size and would overshoot).
      Update with the payload (see PLAYGROUND-README.md). */
-  var PAYLOAD_BYTES = 1381441;
+  var PAYLOAD_BYTES = 1809255;
   var progressState = { pct: 0, label: null, cls: '' };
 
   function setAllStatus(text, cls) {
