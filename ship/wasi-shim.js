@@ -407,3 +407,10 @@ async function runWasm(moduleOrBytes, opts) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { createWasi, runWasm, WasiExit };
 }
+// Explicit browser globals: the ship page calls runWasm() directly, so
+// never rely on top-level function declarations becoming window props.
+if (typeof window !== 'undefined') {
+  window.createWasi = createWasi;
+  window.runWasm = runWasm;
+  window.WasiExit = WasiExit;
+}

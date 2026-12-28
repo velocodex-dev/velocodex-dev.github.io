@@ -61,7 +61,7 @@ deltas instead of a full download.</p>
   <a id="download"><button type="button">Download verified binary</button></a>
 </div>
 
-<script src="wasi-shim.js"></script>
+<script src="wasi-shim.js?v=2"></script>
 <script>
 'use strict';
 // Fail-closed at every step: a hash mismatch stops the build and no binary
@@ -496,6 +496,9 @@ async function compile() {
   $('log').innerHTML = '';
   progress(0);
   try {
+    if (typeof runWasm !== 'function') {
+      throw new Error('wasi-shim.js did not load (runWasm missing) — hard-refresh the page (Ctrl+F5) and press Compile again');
+    }
     if (!manifest) await loadManifest();
     const target = $('target').value;
     const entry = manifest.targets[target];
