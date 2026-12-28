@@ -1,5 +1,5 @@
 /* Velocodex playground: WASI shim + Example Card component. The compiler
-   payload (compiler-wasm.js, gzip + base64) is loaded lazily, prefetched
+   payload (the one shared ship/compiler.wasm) is loaded lazily, prefetched
    on intent, and the compiled module is cached in IndexedDB. */
 // Shim WASI Preview 1 JavaScript murni untuk Velocodex di browser.
 // Tanpa node:wasi, tanpa dependensi: filesystem in-memory dengan satu
@@ -543,8 +543,8 @@ if (typeof module !== 'undefined' && module.exports) {
 /* The card becomes a live editor: Run compiles the code to wasm32     */
 /* with the real Velocodex compiler and executes it in the page;       */
 /* Cross-compile & download builds a native binary for the chosen      */
-/* target. The compiler payload (compiler-wasm.js next to this script, */
-/* compiler.wasm gzip+base64 so the repo stays text-only) is loaded    */
+/* target. The compiler is the ONE shared ship/compiler.wasm (the same  */
+/* seed the ship page compiles releases with) and is loaded            */
 /* LAZILY and shared by every card on the page: reading the page never */
 /* pays the download. Preparation starts when a card nears the         */
 /* viewport (or on hover/focus intent) and every card shows a real     */
@@ -558,19 +558,20 @@ if (typeof module !== 'undefined' && module.exports) {
   if (typeof document === 'undefined') return; // Node tests use the shim only
   var scriptSrc = (document.currentScript && document.currentScript.src) || '';
   var base = scriptSrc.replace(/[^/]*$/, '');
-  var compilerUrl = base + 'compiler-wasm.js';
-  /* sha256 of compiler.wasm; must match compiler-wasm.js. It keys the
-     IndexedDB module cache, so a new compiler never serves a stale one.
-     Update both files together (see PLAYGROUND-README.md). */
-  var COMPILER_SHA256 = '6a1be3ccfb5e6ef34abb17293a964c90b696466ffd7df2fd774124658d1e0c74';
+  var compilerUrl = base + '../ship/compiler.wasm';
+  /* sha256 of the shared ship/compiler.wasm. It keys the IndexedDB
+     module cache, so a new compiler never serves a stale one, and the
+     downloaded bytes are verified against it before compiling.
+     Update with the seed (see PLAYGROUND-README.md). */
+  var COMPILER_SHA256 = '1707f7c4febed8605045d9e8155b6f80a6b05024335fabca7537829aec7bdd71';
   var compilerPromise = null;
   var statuses = [];
   var bars = [];
-  /* Decoded size of compiler-wasm.js; the fetch stream counts decoded
-     bytes, so this is the honest denominator for download progress
+  /* Size of ship/compiler.wasm; the fetch stream counts decoded bytes,
+     so this is the honest denominator for download progress
      (Content-Length is the gzip transport size and would overshoot).
-     Update with the payload (see PLAYGROUND-README.md). */
-  var PAYLOAD_BYTES = 1809255;
+     Update with the seed (see PLAYGROUND-README.md). */
+  var PAYLOAD_BYTES = 3900145;
   var progressState = { pct: 0, label: null, cls: '' };
 
   function setAllStatus(text, cls) {
@@ -638,67 +639,48 @@ if (typeof module !== 'undefined' && module.exports) {
     }).catch(function () { /* caching is optional; download path still works */ });
   }
 
-  /* Fetch the payload as a stream so the bar counts real bytes.
-     Falls back to a plain script tag where fetch streaming is
-     unavailable (e.g. file://), with the bar jumping to decompress. */
-  function fetchPayload() {
+  /* Fetch the one shared compiler as a stream so the bar counts real
+     bytes, then verify it is exactly the pinned seed before use. */
+  function fetchCompiler() {
     if (typeof fetch === 'undefined') return Promise.reject(new Error('no fetch'));
     return fetch(compilerUrl).then(function (resp) {
-      if (!resp.ok) throw new Error('compiler payload HTTP ' + resp.status);
-      if (!resp.body || !resp.body.getReader) return resp.text();
+      if (!resp.ok) throw new Error('compiler HTTP ' + resp.status);
+      if (!resp.body || !resp.body.getReader) return resp.arrayBuffer();
       var reader = resp.body.getReader();
-      var decoder = new TextDecoder();
-      var received = 0, text = '';
+      var chunks = [], received = 0;
       function pump() {
         return reader.read().then(function (r) {
-          if (r.done) { text += decoder.decode(); return text; }
-          received += r.value.length;
-          text += decoder.decode(r.value, { stream: true });
+          if (r.done) {
+            var bytes = new Uint8Array(received), off = 0;
+            chunks.forEach(function (c) { bytes.set(c, off); off += c.length; });
+            return bytes.buffer;
+          }
+          chunks.push(r.value); received += r.value.length;
           setProgress(Math.min(90, received / PAYLOAD_BYTES * 90),
-                      'Preparing compiler… ' +
+                      'Preparing compiler\u2026 ' +
                       Math.min(90, Math.round(received / PAYLOAD_BYTES * 90)) + '%');
           return pump();
         });
       }
       return pump();
-    }).then(function (text) {
-      var chunks = text.match(/[A-Za-z0-9+/=]{100,}/g);
-      if (!chunks) throw new Error('compiler payload missing');
-      return chunks.join('');
     });
   }
-  function scriptPayload() {
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = compilerUrl;
-      s.onload = function () { resolve(window.__VELO_COMPILER_GZIP_B64); };
-      s.onerror = function () { reject(new Error('compiler-wasm.js failed to load')); };
-      document.head.appendChild(s);
+  function verifyCompiler(bytes) {
+    if (!window.crypto || !crypto.subtle) return Promise.resolve(bytes);
+    return crypto.subtle.digest('SHA-256', bytes).then(function (digest) {
+      var hex = Array.prototype.map.call(new Uint8Array(digest), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+      if (hex !== COMPILER_SHA256) throw new Error('compiler hash mismatch');
+      return bytes;
     });
   }
-
   function downloadCompiler() {
-    setProgress(1, 'Preparing compiler… 1%');
-    return fetchPayload().catch(function () {
-        setProgress(50, 'Preparing compiler…');
-        return scriptPayload();
-      })
-      .then(function (b64) {
-        if (!b64) throw new Error('compiler payload missing');
-        if (typeof DecompressionStream === 'undefined') {
-          throw new Error('this browser cannot decompress the compiler ' +
-                          '(no DecompressionStream); please use a current browser');
-        }
-        setProgress(95, 'Preparing compiler… 95%');
-        var bin = atob(b64);
-        var gz = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
-        var stream = new Blob([gz]).stream()
-          .pipeThrough(new DecompressionStream('gzip'));
-        return new Response(stream).arrayBuffer();
-      })
+    setProgress(1, 'Preparing compiler\u2026 1%');
+    return fetchCompiler()
+      .then(verifyCompiler)
       .then(function (bytes) {
-        setProgress(98, 'Preparing compiler… 98%');
+        setProgress(98, 'Preparing compiler\u2026 98%');
         return WebAssembly.compile(bytes);
       })
       .then(function (mod) {
