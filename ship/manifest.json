@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "name": "velocodex",
+  "version": "0.3.0",
+  "channel": "demo-local",
+  "seed": {
+    "file": "compiler.wasm",
+    "sha256": "1707f7c4febed8605045d9e8155b6f80a6b05024335fabca7537829aec7bdd71",
+    "size": 3900145,
+    "gzipSize": 1292847
+  },
+  "source": {
+    "file": "source-0.3.0.tar.gz",
+    "sha256": "d5275fa12e6ce28996cff293cf8eebc31b6fdd601d545c82480feb6bfa89a455",
+    "size": 640609,
+    "files": 176,
+    "rawSize": 2856028,
+    "tarSha256": "88ad7cf2bdfa73bb94b14db693274c5d9238f238ca0629c73d5091f9b12742a0"
+  },
+  "targets": {
+    "windows_x64": {
+      "file": "velocodex.exe",
+      "sha256": "bc34b9e904592d69e158889169aef0084a2ce9b8a12e9bf1dfde4db59530b851",
+      "size": 3577801
+    },
+    "linux_x64": {
+      "file": "velocodex-linux-x64",
+      "sha256": "896ec2662d1982a518a9e38bb29bdb5c1a4cacb78b3a637f4a36c8380b43141f",
+      "size": 3581897
+    },
+    "linux_arm64": {
+      "file": "velocodex-linux-arm64",
+      "sha256": "6ac836c4f7c8d4b82d7b9db6f511b3e6bfaa58c100adbc5b9200ee8664d3e255",
+      "size": 4552649
+    },
+    "wasm32": {
+      "file": "compiler.wasm",
+      "sha256": "1707f7c4febed8605045d9e8155b6f80a6b05024335fabca7537829aec7bdd71",
+      "size": 3900145
+    }
+  },
+  "signature": {
+    "algorithm": "Ed25519",
+    "keyFingerprintSha256": "02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa",
+    "valueBase64": "Kj6+apQOmX21mslWI7Z0WalK0a0G+KhnY165LX4CiPR45qcl3gQ4jpsXtEjmUEKbMb/U+LM7zH37IbHmlDBXBA=="
+  },
+  "signatureStatus": "signed-production",
+  "seedMin": "0.3.0",
+  "delta": {
+    "file": "delta-prev-6894111-to-0.3.0.tar.gz",
+    "sha256": "e7bab0494bc65a191d2a341f6832497c20a9f828146fbb3930095e3375740fb8",
+    "size": 16201,
+    "fromVersion": "216b11f",
+    "toVersion": "0.3.0",
+    "fromArchiveSha256": "03648933678b527964be07bc751c9ac9325237bb3a0023863c22ef59c8d2778b",
+    "toArchiveSha256": "d5275fa12e6ce28996cff293cf8eebc31b6fdd601d545c82480feb6bfa89a455",
+    "fromTarSha256": "8669951286ab7f8440fac6518fc27f7bacd71ab3fdba00f85d77dc0c7114ff75",
+    "toTarSha256": "88ad7cf2bdfa73bb94b14db693274c5d9238f238ca0629c73d5091f9b12742a0",
+    "changed": [
+      "selfhost/main.velo"
+    ],
+    "deleted": []
+  },
+  "deltaChain": [
+    {
+      "file": "delta-da039d1-to-1ac0f0b.tar.gz",
+      "sha256": "9391af8c223164413e66721cd1392755e99d7824629110ccf86b860aa290b228",
+      "size": 65820,
+      "fromVersion": "da039d1",
+      "toVersion": "1ac0f0b",
+      "fromArchiveSha256": "2f396a94c7f577fd0fa087b8b80f6f68ab3340222fee3d6c53f1d403707a093c",
+      "toArchiveSha256": "9a4c2cd1204e51900b209cd231eedf3d88e682854660f3db797084251330b7e9",
+      "fromTarSha256": "7386ea9f8133f1f0233b5cb840115ac63a3a29f66f3c04e05ae97014282da99f",
+      "toTarSha256": "a26817096dabd21d657fb3c3a4a693749a6bc946097252ada515f1f57c1b8f9b",
+      "changed": [
+        "selfhost/back/arm64/cg/emit.velo",
+        "selfhost/back/arm64/cg/expr.velo",
+        "selfhost/back/arm64/cg/state.velo",
+        "selfhost/back/arm64/cg/stmt.velo",
+        "selfhost/back/arm64/decode.velo",
+        "selfhost/back/arm64/image.velo",
+        "selfhost/back/arm64/isa.velo",
+        "selfhost/back/arm64/program.velo",
+        "selfhost/back/arm64/reclaim.velo",
+        "selfhost/back/arm64/rt/arr.velo",
+        "selfhost/back/arm64/rt/heap.velo",
+        "selfhost/back/arm64/rt/str.velo",
+        "selfhost/back/arm64/sidecar.velo"
+      ],
+      "deleted": []
+    },
+    {
+      "file": "delta-1ac0f0b-to-216b11f.tar.gz",
+      "sha256": "32983fc86ff71b465f2c469a02f11fc820211e979f2250e971eee94fe5f5f9c2",
+      "size": 26354,
+      "fromVersion": "1ac0f0b",
+      "toVersion": "216b11f",
+      "fromArchiveSha256": "9a4c2cd1204e51900b209cd231eedf3d88e682854660f3db797084251330b7e9",
+      "toArchiveSha256": "03648933678b527964be07bc751c9ac9325237bb3a0023863c22ef59c8d2778b",
+      "fromTarSha256": "a26817096dabd21d657fb3c3a4a693749a6bc946097252ada515f1f57c1b8f9b",
+      "toTarSha256": "8669951286ab7f8440fac6518fc27f7bacd71ab3fdba00f85d77dc0c7114ff75",
+      "changed": [
+        "selfhost/back/elf/exe.velo",
+        "selfhost/back/x64/rt/str.velo"
+      ],
+      "deleted": []
+    },
+    {
+      "file": "delta-prev-6894111-to-0.3.0.tar.gz",
+      "sha256": "e7bab0494bc65a191d2a341f6832497c20a9f828146fbb3930095e3375740fb8",
+      "size": 16201,
+      "fromVersion": "216b11f",
+      "toVersion": "0.3.0",
+      "fromArchiveSha256": "03648933678b527964be07bc751c9ac9325237bb3a0023863c22ef59c8d2778b",
+      "toArchiveSha256": "d5275fa12e6ce28996cff293cf8eebc31b6fdd601d545c82480feb6bfa89a455",
+      "fromTarSha256": "8669951286ab7f8440fac6518fc27f7bacd71ab3fdba00f85d77dc0c7114ff75",
+      "toTarSha256": "88ad7cf2bdfa73bb94b14db693274c5d9238f238ca0629c73d5091f9b12742a0",
+      "changed": [
+        "selfhost/main.velo"
+      ],
+      "deleted": []
+    }
+  ],
+  "seedDeltaChain": [
+    {
+      "file": "seed-delta-da039d1-to-1ac0f0b.vbd.gz",
+      "sha256": "5c9da4dbc5d44006f65bd50054cc244b651d95f5edad1cd1cedb183550685a39",
+      "size": 242648,
+      "fromVersion": "da039d1",
+      "toVersion": "1ac0f0b",
+      "fromSeedSha256": "1c43e9accfee83691b13015bd6b4e51f3ba9b30082d17a501d91a0c2c6c33ab1",
+      "toSeedSha256": "5d4831146741ea1e05b5d65775c8ae4f4aed335828e5ee877ee492db5a40b2d3",
+      "opCount": 27056,
+      "literalBytes": 527640
+    },
+    {
+      "file": "seed-delta-1ac0f0b-to-216b11f.vbd.gz",
+      "sha256": "4c8549835094f5be4556f3f6c6a89683f00a8f135cd7e28b6c09d639473de9b3",
+      "size": 384,
+      "fromVersion": "1ac0f0b",
+      "toVersion": "216b11f",
+      "fromSeedSha256": "5d4831146741ea1e05b5d65775c8ae4f4aed335828e5ee877ee492db5a40b2d3",
+      "toSeedSha256": "0512b07b90a42e5954bd760e18a243d0f84c7ee84de7ecb676d25d76da5d9c74",
+      "opCount": 17,
+      "literalBytes": 78
+    },
+    {
+      "file": "seed-delta-216b11f-to-0.3.0.vbd.gz",
+      "sha256": "08fd71d0a24629649ba2926563a7341393e19732585fd024c04e7ca5623f1c90",
+      "size": 73246,
+      "fromVersion": "216b11f",
+      "toVersion": "0.3.0",
+      "fromSeedSha256": "0512b07b90a42e5954bd760e18a243d0f84c7ee84de7ecb676d25d76da5d9c74",
+      "toSeedSha256": "1707f7c4febed8605045d9e8155b6f80a6b05024335fabca7537829aec7bdd71",
+      "opCount": 11818,
+      "literalBytes": 118267
+    }
+  ]
+}

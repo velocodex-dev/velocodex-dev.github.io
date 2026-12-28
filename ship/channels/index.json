@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "channels": {
+    "stable": {
+      "manifest": "channels/stable.json",
+      "version": "0.3.0"
+    },
+    "nightly": {
+      "manifest": "channels/nightly.json",
+      "version": "0.3.0-nightly.20261228+gfc85d58",
+      "commit": "fc85d58"
+    },
+    "commit": {
+      "manifest": "channels/commit.json",
+      "version": "commit-6894111",
+      "commit": "6894111"
+    }
+  },
+  "note": "lokal: stable=rilis 0.3.0, nightly=HEAD, commit=commit terpin (pipeline.mjs)"
+}
