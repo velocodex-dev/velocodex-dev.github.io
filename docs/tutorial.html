@@ -246,6 +246,9 @@ $ velocodex add local:../shared shared
 $ velocodex install
 $ velocodex add github:owner/repo</pre>
         <p>With an alias, package APIs stay short and readable: <code>h.get</code>, <code>h.response</code>, <code>srv.new</code>, <code>srv.text</code>, and <code>ws.accept</code>. Declarations are public by default; a leading underscore marks them private to the module, and <code>pub</code> makes an explicit export.</p>
+        <p>A project keeps its own environment: dependencies live inside <code>.velo/cache/</code>, so copying the project folder keeps it working offline. For a single script without <code>velo.toml</code>, install into the shared environment instead:</p>
+<pre data-lang="sh">$ velocodex add --global velo-gpu</pre>
+        <p>Every loose script can then <code>import "pkg:velo-gpu/gpu"</code>, with one active version and no project files created.</p>
 
         <h2 id="memory">Memory, briefly</h2>
         <p>You do not manage memory in ordinary code. Velocodex handles allocation and reclamation automatically, safely and predictably. When a block genuinely needs raw access, mark that block:</p>

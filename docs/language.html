@@ -234,7 +234,8 @@ println(json.stringify(value))</pre>
 velocodex add github:owner/repo
 velocodex add local:../shared shared
 velocodex install</pre>
-        <p>The project manifest and lockfile keep installs predictable, and the package manager reports clear progress while dependencies download.</p>
+        <p>The project manifest and lockfile keep installs predictable, and the package manager reports clear progress while dependencies download. A project with <code>velo.toml</code> is its own environment: dependencies are installed under <code>.velo/cache/</code> and imports resolve there, so projects never disturb each other and a copied project folder keeps working offline.</p>
+        <p>Single scripts without <code>velo.toml</code> use the shared environment. Install a package for them with <code>velocodex add --global velo-gpu</code>; it becomes the one active version for loose scripts and creates no project files.</p>
 
         <h2 id="memory">Memory</h2>
         <p>Ordinary code does not manage memory. Velocodex handles allocation and reclamation automatically, with no annotations to write and no collector pauses to work around. Safe code stays safe by default.</p>
