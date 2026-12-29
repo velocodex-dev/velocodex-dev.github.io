@@ -124,6 +124,16 @@ $ velocodex install   # validate local packages and install dependencies</pre>
 *.exe
 *.wasm</pre>
 
+        <h2 id="environments">Project environments</h2>
+        <p>A project with <code>velo.toml</code> has its own environment. Its dependencies are installed inside the project under <code>.velo/cache/</code>, and <code>pkg:</code> imports always resolve there. Another project can use a different version without affecting this one, and changes to the shared download cache never change a project's installed packages.</p>
+        <p>Copy the whole project folder, including <code>.velo/</code>, and it keeps building and running offline &mdash; no <code>velocodex add</code> needed again. The shared cache under <code>~/.velo/cache/</code> only saves repeat downloads; the project copy is the environment that matters.</p>
+
+        <h2 id="global-packages">Packages for single scripts</h2>
+        <p>A loose script has no <code>velo.toml</code>, so install packages for it explicitly with <code>--global</code>:</p>
+<pre data-lang="sh">$ velocodex add --global velo-gpu</pre>
+<pre data-lang="velo">import "pkg:velo-gpu/gpu"</pre>
+        <p>This creates no project files. The package goes to the shared cache and becomes the one active version for single scripts, so every loose script can import it. Installing another version makes that version active; install an earlier ref or full SHA to switch back. Projects are unaffected: a project always uses its own <code>.velo/</code> environment.</p>
+
         <h2 id="commands">Everyday commands</h2>
         <table>
           <thead><tr><th>Command</th><th>What it does</th></tr></thead>
@@ -134,7 +144,8 @@ $ velocodex install   # validate local packages and install dependencies</pre>
             <tr><td><code>velocodex build src/main.velo -o app.exe</code></td><td>Build a standalone executable</td></tr>
             <tr><td><code>velocodex fmt -w src/main.velo</code></td><td>Format a file in place</td></tr>
             <tr><td><code>velocodex doc src/main.velo -o API.md</code></td><td>Generate Markdown documentation</td></tr>
-            <tr><td><code>velocodex add http</code></td><td>Add a package from the registry</td></tr>
+            <tr><td><code>velocodex add http</code></td><td>Add a package to this project</td></tr>
+            <tr><td><code>velocodex add --global http</code></td><td>Install a package for single scripts</td></tr>
             <tr><td><code>velocodex add local:../shared shared</code></td><td>Add a local package</td></tr>
             <tr><td><code>velocodex install</code></td><td>Install declared dependencies with progress</td></tr>
             <tr><td><code>velocodex lsp</code></td><td>Start the language server for editors</td></tr>
