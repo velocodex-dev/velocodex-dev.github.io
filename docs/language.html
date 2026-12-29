@@ -121,6 +121,18 @@ let timesThree = dfn(x: Int) -> Int = x * 3
 println(str(apply(timesThree, 14)))   // 42
 println(str(apply(double, 21)))       // 42</pre>
         <p>Functions live inside ordinary expressions as values. Lambdas capture values from their surrounding scope, and top-level functions can be passed directly wherever a function value is expected. An expression body is shorthand for returning an expression.</p>
+        <p>Returning a value does not print it. When you want a value shown <em>and</em> returned, use <code>show</code>: it prints its argument exactly like <code>println</code>, then returns that same value with its original type.</p>
+<pre data-lang="velo">dfn greet(name: Str) -> Str:
+    return show(f"hello, {name}")
+
+greet("velo")        // prints: hello, velo
+                     // returns: "hello, velo"
+
+dfn total(n: Int) -> Int:
+    return show(n * 2)
+
+total(21)            // prints and returns 42</pre>
+        <p><code>show</code> accepts <code>Str</code>, <code>Int</code>, <code>Float</code>, <code>Bool</code>, and enum values — the types with one clear printed form. Aggregates such as arrays, structs, and tuples are rejected at compile time rather than guessed at, so what you see is always unambiguous. If your own code defines a function named <code>show</code>, your definition wins.</p>
 
         <h2 id="statements">Statements</h2>
 <pre data-lang="velo">if ready:
