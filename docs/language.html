@@ -65,6 +65,7 @@
           <a href="#matching">Pattern matching</a>
           <a href="#strings">Strings</a>
           <a href="#modules">Modules &amp; packages</a>
+          <a href="#platforms">Platforms &amp; windows</a>
           <a href="#memory">Memory</a>
           <a href="#concurrency">Concurrency</a>
           <a href="#stdlib">Standard library</a>
@@ -236,6 +237,27 @@ velocodex add local:../shared shared
 velocodex install</pre>
         <p>The project manifest and lockfile keep installs predictable, and the package manager reports clear progress while dependencies download. A project with <code>velo.toml</code> is its own environment: dependencies are installed under <code>.velo/cache/</code> and imports resolve there, so projects never disturb each other and a copied project folder keeps working offline.</p>
         <p>Single scripts without <code>velo.toml</code> use the shared environment. Install a package for them with <code>velocodex add --global velo-gpu</code>; it becomes the one active version for loose scripts and creates no project files.</p>
+
+        <h2 id="platforms">Platforms &amp; windows</h2>
+        <p>Ordinary code needs no platform marker: the same source cross-compiles as before. When a library or low-level feature really differs by target, a platform block keeps that choice in one place. Only the block for the target you build is included; the others are left out before checking, so they never break the build.</p>
+<pre data-lang="velo">[windows_x64]:
+    dfn notify(message: Str) -&gt; Unit:
+        win_notify(message)
+
+[linux_x64]:
+    dfn notify(message: Str) -&gt; Unit:
+        println("notify is still being worked on")</pre>
+        <p>The supported blocks are <code>[windows_x64]:</code>, <code>[linux_x64]:</code>, <code>[linux_arm64]:</code>, and <code>[wasm32]:</code>. A feature can be complete on one platform and a friendly fallback on another. If code uses a name that only exists for a different platform, compilation stops with <code>VLE3303</code> and tells you where that name was defined and what to add. Check a file or project for another target with <code>velocodex check -t linux_x64</code>.</p>
+        <p>That is how native UI stays simple. Your application imports one module; the compile target chooses the window backend for you:</p>
+<pre data-lang="velo">import "pkg:velo-ui/ui"
+
+var ink = color_rgb(52, 61, 82)
+var win = window_open(960, 600, "Velocity UI")
+while window_frame(win):
+    window_text(win, 48.0, 72.0, 28, "Hello, Velo", ink)
+    window_present(win)
+window_close(win)</pre>
+        <p>The same source opens a native window on Windows and Linux, and the browser build runs the same UI through wasm. You do not import a Windows module or a Linux module in application code.</p>
 
         <h2 id="memory">Memory</h2>
         <p>Ordinary code does not manage memory. Velocodex handles allocation and reclamation automatically, with no annotations to write and no collector pauses to work around. Safe code stays safe by default.</p>
