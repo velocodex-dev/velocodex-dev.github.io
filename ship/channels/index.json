@@ -3,18 +3,19 @@
   "channels": {
     "stable": {
       "manifest": "channels/stable.json",
-      "version": "0.3.0"
+      "version": "0.3.1",
+      "commit": "1179ce4"
     },
     "nightly": {
       "manifest": "channels/nightly.json",
-      "version": "0.3.0-nightly.20261228+gfc85d58",
-      "commit": "fc85d58"
+      "version": "0.3.1-nightly.20261229+g1179ce4",
+      "commit": "1179ce4"
     },
     "commit": {
       "manifest": "channels/commit.json",
-      "version": "commit-6894111",
-      "commit": "6894111"
+      "version": "commit-1179ce4",
+      "commit": "1179ce4"
     }
   },
-  "note": "lokal: stable=rilis 0.3.0, nightly=HEAD, commit=commit terpin (pipeline.mjs)"
+  "note": "stable/nightly/commit: Velocodex 0.3.1 Alpha"
 }

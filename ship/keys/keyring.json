@@ -2,11 +2,17 @@
   "format": 1,
   "active": {
     "algorithm": "Ed25519",
-    "spkiBase64": "MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=",
-    "fingerprintSha256": "02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa",
+    "spkiBase64": "MCowBQYDK2VwAyEAEBpieNXcl3JyyXsbI/07vEeKYdGw3t3fXof3bTJ52jM=",
+    "fingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
     "status": "production-owner-release"
   },
   "retired": [
+    {
+      "algorithm": "Ed25519",
+      "spkiBase64": "MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=",
+      "fingerprintSha256": "02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa",
+      "status": "retired-private-key-lost"
+    },
     {
       "algorithm": "Ed25519",
       "spkiBase64": "MCowBQYDK2VwAyEAxBNe8+muZA692oyvdij/d+AeTc9SgqpxVrHFlVy54xU=",

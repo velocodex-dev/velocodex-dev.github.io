@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "kind": "velocodex-key-rotation",
+  "reason": "previous-private-key-lost",
+  "oldFingerprintSha256": "02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa",
+  "newSpkiBase64": "MCowBQYDK2VwAyEAEBpieNXcl3JyyXsbI/07vEeKYdGw3t3fXof3bTJ52jM=",
+  "newFingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
+  "rotatedAt": "2026-12-29T16:25:32.359Z",
+  "signature": {
+    "algorithm": "Ed25519",
+    "keyFingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
+    "valueBase64": "eXlOImpQnzCbWF3iOJhPE9vogcCnY8GNUmcdyDmgQEQk8MFLBHhWTDzNhWn0sBGeEM+y5OjSRmOVblUjpVzYDQ=="
+  },
+  "signatureStatus": "signed-production"
+}

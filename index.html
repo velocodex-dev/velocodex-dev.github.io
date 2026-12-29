@@ -134,7 +134,7 @@ println(json.stringify(json.parse("{\"count\": 2}")))
         <div class="section-head reveal">
           <span class="eyebrow">Try it live</span>
           <h2>100% self-hosting. The compiler is already in this page.</h2>
-          <p>Edit the code and press Run: Velocodex 0.3.0 itself — no C, no LLVM, no other toolchain — builds and runs it in your browser. Cross-compile downloads a native binary for Windows, Linux, or ARM64. No install, no server. This is the new way to ship a compiler: one file, everywhere.</p>
+          <p>Edit the code and press Run: Velocodex 0.3.1 itself — no C, no LLVM, no other toolchain — builds and runs it in your browser. Cross-compile downloads a native binary for Windows, Linux, or ARM64. No install, no server. This is the new way to ship a compiler: one file, everywhere.</p>
         </div>
         <div class="velo-card" data-title="hello.velo — edit me, then Run">
           <script type="text/plain">
@@ -489,7 +489,7 @@ let manifest = null;
 // The release owner's production key is pinned here. Future rotations use
 // dual-signing (active + next) before the old key is retired.
 const PINNED_KEYS = [
-  { spki: 'MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=', fingerprint: '02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa' },
+  { spki: 'MCowBQYDK2VwAyEAEBpieNXcl3JyyXsbI/07vEeKYdGw3t3fXof3bTJ52jM=', fingerprint: '648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658' },
 ];
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 function canonicalManifest(m) {

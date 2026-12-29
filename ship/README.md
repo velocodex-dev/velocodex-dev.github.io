@@ -15,8 +15,8 @@ verified native compiler binary, ready to download.
 
 ## Why this way
 
-- **Small first download.** The 0.3.0 seed is about 1.29 MB gzipped and the
-  compressed source archive is 640,609 B — roughly 1.93 MB total.
+- **Small first download.** The 0.3.1 seed is about 1.38 MB gzipped and the
+  compressed source archive is 681,703 B — roughly 2.06 MB total.
 - **Repeat visits download nothing.** Verified artifacts are cached in the
   browser (IndexedDB), keyed by hash.
 - **Updates arrive as deltas.** When a newer release is available, only the
@@ -37,8 +37,8 @@ verified native compiler binary, ready to download.
 |---|---|
 | `index.html` | The one-click compile page |
 | `wasi-shim.js` | Dependency-free WASI Preview 1 shim used by the page |
-| `compiler.wasm` | The stable seed compiler (3,900,145 B) |
-| `source-0.3.0.tar.gz` | Compressed Velocodex source (640,609 B, 176 files) |
+| `compiler.wasm` | The stable seed compiler (4,135,012 B) |
+| `source-0.3.1.tar.gz` | Compressed Velocodex source (681,703 B, 177 files) |
 | `channels/` | Signed manifests for `stable`, `nightly`, and `commit` |
 | `manifest.json` | The stable channel manifest |
 | `keys/` | Public keyring (production key active) |
@@ -64,5 +64,5 @@ when available, with an honest Node fallback for the compile step only.
 
 ## Honest notes
 
-Velocodex 0.3.0 is an Alpha. The ship page is tested in Chrome and Firefox;
+Velocodex 0.3.1 is an Alpha. The ship page is tested in Chrome and Firefox;
 Safari is not claimed. Linux ARM64 is verified through GitHub CI and QEMU.
