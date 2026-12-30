@@ -3,19 +3,19 @@
   "channels": {
     "stable": {
       "manifest": "channels/stable.json",
-      "version": "0.3.1",
-      "commit": "29cb44f"
+      "version": "0.3.2",
+      "commit": "48e72db"
     },
     "nightly": {
       "manifest": "channels/nightly.json",
-      "version": "0.3.1-nightly.20261230+g29cb44f",
-      "commit": "29cb44f"
+      "version": "0.3.2-nightly.20261230+g48e72db",
+      "commit": "48e72db"
     },
     "commit": {
       "manifest": "channels/commit.json",
-      "version": "commit-29cb44f",
-      "commit": "29cb44f"
+      "version": "commit-48e72db",
+      "commit": "48e72db"
     }
   },
-  "note": "stable/nightly/commit: Velocodex 0.3.1 Alpha"
+  "note": "stable/nightly/commit: Velocodex 0.3.2 Alpha"
 }
