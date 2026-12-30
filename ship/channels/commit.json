@@ -1,175 +1,93 @@
 {
   "format": 1,
   "name": "velocodex",
-  "version": "commit-aeb70c6",
+  "version": "commit-29cb44f",
   "channel": "commit",
   "commit": {
-    "sha": "aeb70c6ae47e848666758eb64d73eb511e3dd8be",
-    "short": "aeb70c6",
+    "sha": "29cb44f056c01d15b557fa83875f4e4dd13ae046",
+    "short": "29cb44f",
     "date": "2026-12-30",
     "subject": "fix(ci): refresh binaries and FIXPOINT records [skip ci]"
   },
   "seed": {
     "file": "compiler.wasm",
-    "sha256": "4d2ac3031ff380b67947f207aa71b437f61a018a20ec644f1669f38af1858ffc",
-    "size": 6596860,
-    "gzipSize": 1775464
+    "sha256": "fc3b4e6e4f3615df4d3c46705457bd5781d66d5dd849c6f2723497d607af51b3",
+    "size": 6715177,
+    "gzipSize": 1815098
   },
   "source": {
     "file": "source-0.3.1.tar.gz",
-    "sha256": "4d1130490714c50d31a1345d17ff93638c9117cffcde72e54227cad13aa10437",
-    "size": 769412,
+    "sha256": "ddf8b21fe2a312c572a74c1b010832d6426f559ee562342f478eb2bd9a19d4f9",
+    "size": 773249,
     "files": 177,
-    "rawSize": 3456511,
-    "tarSha256": "fc98eb5a425a041388a96f53461c5c9e8398b789379a7712df365f13f63fc27b"
+    "rawSize": 3477838,
+    "tarSha256": "fffe3fdbb4634a94aa7758309cb39a5d657ca22058c0364100aeab8cf54f494f"
   },
   "targets": {
     "windows_x64": {
       "file": "velocodex.exe",
-      "sha256": "2efcd1609eb7f146b5071fb238914f3ee93f5c135ba5c08996117391bbe4cb8c",
-      "size": 4352842
+      "sha256": "bf52e03a5659a41eff1adf62607ffcd8dd684452870060b2ab9d13cbd08a900f",
+      "size": 4376906
     },
     "linux_x64": {
       "file": "velocodex-linux-x64",
-      "sha256": "2c926a7b56ae545f9a8f08578b29ae71eec4db4bd34ee80b550725806119a475",
-      "size": 4357962
+      "sha256": "c5d6f7ba9228358c2f825ed3c927cfd3d5667672aa2be1415db94a851726bf38",
+      "size": 4382538
     },
     "linux_arm64": {
       "file": "velocodex-linux-arm64",
-      "sha256": "7912fb69c434ec575e016b4739798a265da2e22ca7a823d481bff679015b4e8c",
+      "sha256": "ba35976195c62b9d8f4e09938c435e4626222a7c8bc5ceb5a6d1b5800b2235f8",
       "size": 5476170
     },
     "wasm32": {
       "file": "compiler.wasm",
-      "sha256": "4d2ac3031ff380b67947f207aa71b437f61a018a20ec644f1669f38af1858ffc",
-      "size": 6596860
+      "sha256": "fc3b4e6e4f3615df4d3c46705457bd5781d66d5dd849c6f2723497d607af51b3",
+      "size": 6715177
     }
   },
   "signature": {
     "algorithm": "Ed25519",
     "keyFingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
-    "valueBase64": "q90XP6StGQAI+Oud58d/UZO8Prfay9twoxa8FeqY8NZCgoRPseXiUtd7jINUcAk3UvbUFcYZXDJ5VkhJZgWABg=="
+    "valueBase64": "tkRLZRDQZ543arFv+QDuY+knvquOwnsM/FTFiq2i2KM3lgiiwwpa5Fkn0cg1zRyP57LCPy++6rSxHTWREdQPAw=="
   },
   "signatureStatus": "signed-production",
   "seedMin": "0.3.1",
   "delta": {
     "file": "delta-0.3.1-to-0.3.1.tar.gz",
-    "sha256": "0d4bfd773c10ac30df3cba5b730d6faeb40416ccf16ca65813000eeaefeac0b9",
-    "size": 459078,
+    "sha256": "406f69e5fdf1bbc1e1ed21d2587e90a6e5595dfa8497c6f08de7498385422db6",
+    "size": 156844,
     "fromVersion": "0.3.1",
     "toVersion": "0.3.1",
-    "fromArchiveSha256": "90ba0f04fab1fba187763a95587987fc2e47aad825d3b1945bb0494dfc95fd17",
-    "toArchiveSha256": "4d1130490714c50d31a1345d17ff93638c9117cffcde72e54227cad13aa10437",
-    "fromTarSha256": "f2ad899db42d5a22fb1fbef3902c58df1d2cd2a1c69656c5c981c6e10f16ef66",
-    "toTarSha256": "fc98eb5a425a041388a96f53461c5c9e8398b789379a7712df365f13f63fc27b",
+    "fromArchiveSha256": "4d1130490714c50d31a1345d17ff93638c9117cffcde72e54227cad13aa10437",
+    "toArchiveSha256": "ddf8b21fe2a312c572a74c1b010832d6426f559ee562342f478eb2bd9a19d4f9",
+    "fromTarSha256": "fc98eb5a425a041388a96f53461c5c9e8398b789379a7712df365f13f63fc27b",
+    "toTarSha256": "fffe3fdbb4634a94aa7758309cb39a5d657ca22058c0364100aeab8cf54f494f",
     "changed": [
-      "selfhost/back/arm64/cg/call.velo",
       "selfhost/back/arm64/cg/emit.velo",
-      "selfhost/back/arm64/cg/equal.velo",
-      "selfhost/back/arm64/cg/intrinsic.velo",
-      "selfhost/back/arm64/cg/state.velo",
-      "selfhost/back/arm64/cg/stmt.velo",
-      "selfhost/back/arm64/program.velo",
       "selfhost/back/arm64/reclaim.velo",
-      "selfhost/back/arm64/rt/arr.velo",
-      "selfhost/back/arm64/rt/chan.velo",
-      "selfhost/back/arm64/rt/core.velo",
-      "selfhost/back/arm64/rt/heap.velo",
-      "selfhost/back/arm64/rt/layout.velo",
-      "selfhost/back/arm64/rt/task.velo",
-      "selfhost/back/common/build.velo",
-      "selfhost/back/common/lower.velo",
       "selfhost/back/common/reclaim.velo",
-      "selfhost/back/common/runtime.velo",
-      "selfhost/back/common/types.velo",
-      "selfhost/back/pe/layout.velo",
       "selfhost/back/wasm/agg.velo",
-      "selfhost/back/wasm/expr.velo",
-      "selfhost/back/wasm/module.velo",
-      "selfhost/back/wasm/rt.velo",
-      "selfhost/back/wasm/state.velo",
-      "selfhost/back/wasm/stmt.velo",
-      "selfhost/back/x64/cg/assign.velo",
-      "selfhost/back/x64/cg/expr.velo",
-      "selfhost/back/x64/cg/state.velo",
-      "selfhost/back/x64/cg/stmt.velo",
-      "selfhost/back/x64/rt/arena.velo",
-      "selfhost/back/x64/rt/arr.velo",
-      "selfhost/back/x64/rt/task.velo",
-      "selfhost/core/intr.velo",
-      "selfhost/front/check/manual.velo",
-      "selfhost/front/check/stmt.velo",
-      "selfhost/front/load/astcache.velo",
-      "selfhost/front/lsp/lsp.velo",
-      "selfhost/front/project/project.velo",
-      "selfhost/main.velo",
-      "std/chan.velo",
-      "std/fs.velo",
-      "std/io.velo",
-      "std/str.velo",
-      "std/task.velo",
-      "std/test.velo"
+      "selfhost/back/x64/cg/stmt.velo"
     ],
     "deleted": []
   },
   "deltaChain": [
     {
       "file": "delta-0.3.1-to-0.3.1.tar.gz",
-      "sha256": "0d4bfd773c10ac30df3cba5b730d6faeb40416ccf16ca65813000eeaefeac0b9",
-      "size": 459078,
+      "sha256": "406f69e5fdf1bbc1e1ed21d2587e90a6e5595dfa8497c6f08de7498385422db6",
+      "size": 156844,
       "fromVersion": "0.3.1",
       "toVersion": "0.3.1",
-      "fromArchiveSha256": "90ba0f04fab1fba187763a95587987fc2e47aad825d3b1945bb0494dfc95fd17",
-      "toArchiveSha256": "4d1130490714c50d31a1345d17ff93638c9117cffcde72e54227cad13aa10437",
-      "fromTarSha256": "f2ad899db42d5a22fb1fbef3902c58df1d2cd2a1c69656c5c981c6e10f16ef66",
-      "toTarSha256": "fc98eb5a425a041388a96f53461c5c9e8398b789379a7712df365f13f63fc27b",
+      "fromArchiveSha256": "4d1130490714c50d31a1345d17ff93638c9117cffcde72e54227cad13aa10437",
+      "toArchiveSha256": "ddf8b21fe2a312c572a74c1b010832d6426f559ee562342f478eb2bd9a19d4f9",
+      "fromTarSha256": "fc98eb5a425a041388a96f53461c5c9e8398b789379a7712df365f13f63fc27b",
+      "toTarSha256": "fffe3fdbb4634a94aa7758309cb39a5d657ca22058c0364100aeab8cf54f494f",
       "changed": [
-        "selfhost/back/arm64/cg/call.velo",
         "selfhost/back/arm64/cg/emit.velo",
-        "selfhost/back/arm64/cg/equal.velo",
-        "selfhost/back/arm64/cg/intrinsic.velo",
-        "selfhost/back/arm64/cg/state.velo",
-        "selfhost/back/arm64/cg/stmt.velo",
-        "selfhost/back/arm64/program.velo",
         "selfhost/back/arm64/reclaim.velo",
-        "selfhost/back/arm64/rt/arr.velo",
-        "selfhost/back/arm64/rt/chan.velo",
-        "selfhost/back/arm64/rt/core.velo",
-        "selfhost/back/arm64/rt/heap.velo",
-        "selfhost/back/arm64/rt/layout.velo",
-        "selfhost/back/arm64/rt/task.velo",
-        "selfhost/back/common/build.velo",
-        "selfhost/back/common/lower.velo",
         "selfhost/back/common/reclaim.velo",
-        "selfhost/back/common/runtime.velo",
-        "selfhost/back/common/types.velo",
-        "selfhost/back/pe/layout.velo",
         "selfhost/back/wasm/agg.velo",
-        "selfhost/back/wasm/expr.velo",
-        "selfhost/back/wasm/module.velo",
-        "selfhost/back/wasm/rt.velo",
-        "selfhost/back/wasm/state.velo",
-        "selfhost/back/wasm/stmt.velo",
-        "selfhost/back/x64/cg/assign.velo",
-        "selfhost/back/x64/cg/expr.velo",
-        "selfhost/back/x64/cg/state.velo",
-        "selfhost/back/x64/cg/stmt.velo",
-        "selfhost/back/x64/rt/arena.velo",
-        "selfhost/back/x64/rt/arr.velo",
-        "selfhost/back/x64/rt/task.velo",
-        "selfhost/core/intr.velo",
-        "selfhost/front/check/manual.velo",
-        "selfhost/front/check/stmt.velo",
-        "selfhost/front/load/astcache.velo",
-        "selfhost/front/lsp/lsp.velo",
-        "selfhost/front/project/project.velo",
-        "selfhost/main.velo",
-        "std/chan.velo",
-        "std/fs.velo",
-        "std/io.velo",
-        "std/str.velo",
-        "std/task.velo",
-        "std/test.velo"
+        "selfhost/back/x64/cg/stmt.velo"
       ],
       "deleted": []
     }
@@ -177,18 +95,18 @@
   "seedDeltaChain": [
     {
       "file": "seed-delta-0.3.1-to-0.3.1.vbd.gz",
-      "sha256": "94b1976a9d3194dab587416a67658282086a73f16494306ba4e39cc0f80195f1",
-      "size": 945480,
+      "sha256": "4dbfc65647f08958d3a2d3f71cdee77a96a6e057603b89d29942e69c76545619",
+      "size": 269148,
       "fromVersion": "0.3.1",
       "toVersion": "0.3.1",
-      "fromSeedSha256": "bc7d915de0a9165273fa9ae47a5eb6551bb5a15ddb20eead0895688d03c7da42",
-      "toSeedSha256": "4d2ac3031ff380b67947f207aa71b437f61a018a20ec644f1669f38af1858ffc",
-      "opCount": 89958,
-      "literalBytes": 3215394
+      "fromSeedSha256": "4d2ac3031ff380b67947f207aa71b437f61a018a20ec644f1669f38af1858ffc",
+      "toSeedSha256": "fc3b4e6e4f3615df4d3c46705457bd5781d66d5dd849c6f2723497d607af51b3",
+      "opCount": 31467,
+      "literalBytes": 550891
     }
   ],
   "rollback": {
-    "version": "commit-1179ce4",
-    "manifestSha256": "2a36e8ebf5d53fcb4f4cedfdd7318f40c86d593710371f929a3940d0929fe14f"
+    "version": "commit-aeb70c6",
+    "manifestSha256": "e4c32de208c6c354d2a1d184bbcff42dc3a6e46e1e5645805012c5a848c7927e"
   }
 }
