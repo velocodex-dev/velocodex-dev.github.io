@@ -563,7 +563,7 @@ if (typeof module !== 'undefined' && module.exports) {
      module cache, so a new compiler never serves a stale one, and the
      downloaded bytes are verified against it before compiling.
      Update with the seed (see PLAYGROUND-README.md). */
-  var COMPILER_SHA256 = '2fc5fe68137170ad921e59af34607588dce2086c38bd8a8351b88c589684c44f';
+  var COMPILER_SHA256 = '882b299ed3751e9fdf8357b3dcf8b6d8026b38f869afeafff8780ec11c1e540d';
   var compilerPromise = null;
   var statuses = [];
   var bars = [];
@@ -571,7 +571,7 @@ if (typeof module !== 'undefined' && module.exports) {
      so this is the honest denominator for download progress
      (Content-Length is the gzip transport size and would overshoot).
      Update with the seed (see PLAYGROUND-README.md). */
-  var PAYLOAD_BYTES = 6773085;
+  var PAYLOAD_BYTES = 7784204;
   var progressState = { pct: 0, label: null, cls: '' };
 
   function setAllStatus(text, cls) {

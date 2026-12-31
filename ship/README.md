@@ -15,7 +15,7 @@ verified native compiler binary, ready to download.
 
 ## Why this way
 
-- **Small first download.** The 0.3.2 seed is about 1.83 MB gzipped and the
+- **Small first download.** The 0.3.2 seed is about 2.18 MB gzipped and the
   compressed source archive is 681,703 B — roughly 2.06 MB total.
 - **Repeat visits download nothing.** Verified artifacts are cached in the
   browser (IndexedDB), keyed by hash.
@@ -37,8 +37,8 @@ verified native compiler binary, ready to download.
 |---|---|
 | `index.html` | The one-click compile page |
 | `wasi-shim.js` | Dependency-free WASI Preview 1 shim used by the page |
-| `compiler.wasm` | The stable seed compiler (6,773,085 B) |
-| `source-0.3.2.tar.gz` | Compressed Velocodex source (778,074 B, 177 files) |
+| `compiler.wasm` | The stable seed compiler (7,784,204 B) |
+| `source-0.3.2.tar.gz` | Compressed Velocodex source (976,134 B, 181 files) |
 | `channels/` | Signed manifests for `stable`, `nightly`, and `commit` |
 | `manifest.json` | The stable channel manifest |
 | `keys/` | Public keyring (production key active) |
