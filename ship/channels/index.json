@@ -4,17 +4,17 @@
     "stable": {
       "manifest": "channels/stable.json",
       "version": "0.4.0",
-      "commit": "6435a81"
+      "commit": "d1af78b"
     },
     "nightly": {
       "manifest": "channels/nightly.json",
-      "version": "0.4.0-nightly.20270102+g6435a81",
-      "commit": "6435a81"
+      "version": "0.4.0-nightly.20270102+gd1af78b",
+      "commit": "d1af78b"
     },
     "commit": {
       "manifest": "channels/commit.json",
-      "version": "commit-6435a81",
-      "commit": "6435a81"
+      "version": "commit-d1af78b",
+      "commit": "d1af78b"
     }
   },
   "note": "stable/nightly/commit: Velocodex 0.4.0 Alpha"

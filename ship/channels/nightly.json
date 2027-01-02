@@ -1,13 +1,13 @@
 {
   "format": 1,
   "name": "velocodex",
-  "version": "0.4.0-nightly.20270102+g6435a81",
+  "version": "0.4.0-nightly.20270102+gd1af78b",
   "channel": "nightly",
   "commit": {
-    "sha": "6435a8136c782ed04082b01ba75f52667eaf783e",
-    "short": "6435a81",
+    "sha": "d1af78b1a60739527c465268e892bd2496174b09",
+    "short": "d1af78b",
     "date": "2027-01-02",
-    "subject": "sync: Velocodex source from internal b355ffd"
+    "subject": "sync: Velocodex source from internal 9aa1dc1"
   },
   "seed": {
     "file": "compiler.wasm",
@@ -48,7 +48,7 @@
   "signature": {
     "algorithm": "Ed25519",
     "keyFingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
-    "valueBase64": "TkfO19FzJKVsJ2kFiJ+ue7zwkZdYqSw4EmBPRD6DhJdPVcCJemxCgAvUSSWOboJefP/EqAA3KSyz12L8Z9irDw=="
+    "valueBase64": "I1qFcZx1HAiR9ojWiSG2xTuc+25CUoU+i4EJNA+z8IZEm1IkX+WYVAWY8cDE7KlZXaMUwDYKZLrYWYWF4TTlDA=="
   },
   "signatureStatus": "signed-production",
   "seedMin": "0.4.0",
@@ -94,7 +94,7 @@
     }
   ],
   "rollback": {
-    "version": "0.4.0-nightly.20270101+g68e7316",
-    "manifestSha256": "1014ba3845578b23d9621eb2290e4b3a3f42ac5c95a3fb4863aa42ceacdb0516"
+    "version": "0.4.0-nightly.20270102+g6435a81",
+    "manifestSha256": "af36bd8cb2d7e037dfeb2841e752a22d089234ff1802e7d3addfdab247b5c1a5"
   }
 }
