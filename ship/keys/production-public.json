@@ -2,5 +2,5 @@
   "algorithm": "Ed25519",
   "spkiBase64": "MCowBQYDK2VwAyEAEBpieNXcl3JyyXsbI/07vEeKYdGw3t3fXof3bTJ52jM=",
   "fingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
-  "status": "production-owner-release"
+  "status": "production"
 }

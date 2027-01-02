@@ -11,7 +11,7 @@
       "algorithm": "Ed25519",
       "spkiBase64": "MCowBQYDK2VwAyEAPr2Jp2adWKryviHu9qOfUs27Uk89Ik1Bgn2gpW+1/DQ=",
       "fingerprintSha256": "02052123acb0279baaa25ce5ad7bf279bc29fb9f3ed951788ff0d56b9d723cfa",
-      "status": "retired-private-key-lost"
+      "status": "production-pre-rotation-retired"
     },
     {
       "algorithm": "Ed25519",

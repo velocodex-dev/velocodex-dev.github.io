@@ -111,25 +111,26 @@ println(json.stringify(json.parse("{\"count\": 2}")))
       </div>
     </section>
 
-    <section class="section-tight" id="release-031">
+        <section class="section-tight" id="release-040">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">0.3.1-Alpha RELEASE</span>
-          <h2>What's new since 0.3.0</h2>
+          <span class="eyebrow">0.4.0-Alpha RELEASE</span>
+          <h2>What's new since 0.3.2</h2>
+          <p>100% self-hosting - no C, no LLVM, no other toolchain. One automatic memory system, on every target, with nothing extra for you to write.</p>
         </div>
         <p class="reveal"><img src="assets/hero-dark.svg" alt="Velocodex 0.4.0-Alpha RELEASE: one UI import opens a native window" width="1600" height="800" style="width:100%;height:auto;border-radius:24px"></p>
         <div class="grid-3">
-          <article class="feature reveal"><h3>Write once, build everywhere</h3><p>Build for Windows, Linux, ARM64, or the browser. Libraries now pick the right backend for your target automatically, so your code stays simple.</p></article>
-          <article class="feature reveal"><h3>Ready when each platform is</h3><p>A feature can be ready on one platform and still being worked on another, without breaking your build.</p></article>
-          <article class="feature reveal"><h3>Show and return</h3><p><code>show(x)</code> prints a value and returns it, so one line can display and pass a result along.</p></article>
-          <article class="feature reveal"><h3>Your project carries its packages</h3><p>Copy the project folder anywhere and it still builds, even offline.</p></article>
-          <article class="feature reveal"><h3>Single scripts included</h3><p>Loose scripts can use packages too, with one clear active version.</p></article>
-          <article class="feature reveal"><h3>Safer packages, new commands</h3><p>Installing, updating, and publishing packages is safer and clearer, with offline mode and locked versions. Packages can be libraries, apps, or extensions that add new compiler commands.</p></article>
+          <article class="feature reveal"><h3>SpaceLaw: memory takes care of itself</h3><p>SpaceLaw is now the one automatic memory system on every target. You write no memory-management code, and long-running or per-frame programs stay flat instead of growing frame after frame.</p></article>
+          <article class="feature reveal"><h3>Velocity, proven</h3><p>Ranked first across 11 benchmark programs at 1.27x geomean (measured on a shared VM). The compiler itself is about 4% smaller than the previous release, and hello world is 4,096 bytes.</p></article>
+          <article class="feature reveal"><h3>Editor support in the release</h3><p>The 0.4.0 VS Code extension ships with the release: highlighting, snippets, diagnostics, hover, completion, semantic tokens, rename, and formatting, ready to install from the release download.</p></article>
+          <article class="feature reveal"><h3>Packages your project carries</h3><p>Copy the project folder anywhere and it still builds, even offline, with locked versions. Loose scripts can use packages too, with one clear active version.</p></article>
+          <article class="feature reveal"><h3>One language, every target</h3><p>Build for Windows x64, Linux x64, Linux ARM64, or the browser. Libraries pick the right backend for your target automatically, so your code stays simple.</p></article>
+          <article class="feature reveal"><h3>Manual only when you mean it</h3><p>Automatic memory is the default for ordinary code. Explicit manual control stays available as a deliberate opt-in for the rare block or module that truly needs raw control.</p></article>
         </div>
       </div>
     </section>
 
-    <section class="section-tight" id="try">
+<section class="section-tight" id="try">
       <div class="wrap">
         <div class="section-head reveal">
           <span class="eyebrow">Try it live</span>
