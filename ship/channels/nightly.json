@@ -1,100 +1,124 @@
 {
   "format": 1,
   "name": "velocodex",
-  "version": "0.4.0-nightly.20270102+g5517e36",
+  "version": "0.4.1-nightly.20270102+gad7954f",
   "channel": "nightly",
   "commit": {
-    "sha": "5517e36026f2b72232fd895214a2f91a9fc58df2",
-    "short": "5517e36",
+    "sha": "ad7954f6caf0ed31379cdf17c228e94d0f666325",
+    "short": "ad7954f",
     "date": "2027-01-02",
-    "subject": "sync: Velocodex source from internal c248789"
+    "subject": "fix(ci): refresh binaries and FIXPOINT records"
   },
   "seed": {
     "file": "compiler.wasm",
-    "sha256": "b8234043b9b959ab6cb9a96b69ee06aa063237c4b9df9519a7e947fea4120958",
-    "size": 12302012,
-    "gzipSize": 3680487
+    "sha256": "d77644c81374405e9f2d1f2d3946f977570600a2e14aed34563a82fe0ea08d7d",
+    "size": 12321815,
+    "gzipSize": 3686691
   },
   "source": {
-    "file": "source-0.4.0.tar.gz",
-    "sha256": "5a2a117fb39c616aa6992d0c9a3033591e6193bd83c949a8546d8d794d8c8b31",
-    "size": 991441,
+    "file": "source-0.4.1.tar.gz",
+    "sha256": "04ed0224e782abe20396a611726123fb429559841ea8e13101e34dcce6aa1cb6",
+    "size": 996186,
     "files": 181,
-    "rawSize": 4191290,
-    "tarSha256": "8f59fc942ad748f22db03d02570bdd4eee875e1ba683e9ce817a94a7d82a3c34"
+    "rawSize": 4207211,
+    "tarSha256": "90075649e10ad415b6d0fc8e6853d11c7b1387346f9d99c3abbc8d601f7cffcf"
   },
   "targets": {
     "windows_x64": {
       "file": "velocodex.exe",
-      "sha256": "df6e7f3251cebb0aaa561cfe33bace6cae4a3cb02cee3a124f20666d0124aee3",
-      "size": 4973246
+      "sha256": "d8122e3168af432ab1ff9aaafed84fff7bdac5dc80ca5c7f5a94e898f11b3ffb",
+      "size": 4989630
     },
     "linux_x64": {
       "file": "velocodex-linux-x64",
-      "sha256": "9f759559a2aaec936428a1393bb6554f8f937a60d52afd17aed949e33213af6b",
-      "size": 4980926
+      "sha256": "0db366b9dcdaaaee8d50d15960d944b49f2e11ebfb00bd8fc933a4cee02df439",
+      "size": 4997310
     },
     "linux_arm64": {
       "file": "velocodex-linux-arm64",
-      "sha256": "f5f88a0b7700c468781854262ec97112338914ca3400cc1fcab69e530df38ca6",
-      "size": 8904894
+      "sha256": "652e07a11d6a22031681786d67a51d5bf3fc8622105a9fe7c0a270f20dad000b",
+      "size": 8937662
     },
     "wasm32": {
       "file": "compiler.wasm",
-      "sha256": "b8234043b9b959ab6cb9a96b69ee06aa063237c4b9df9519a7e947fea4120958",
-      "size": 12302012
+      "sha256": "d77644c81374405e9f2d1f2d3946f977570600a2e14aed34563a82fe0ea08d7d",
+      "size": 12321815
     }
   },
   "signature": {
     "algorithm": "Ed25519",
     "keyFingerprintSha256": "648c8fc4bc8000abc81862d22d951c36b37431b10ad6eef1fd3382a316b51658",
-    "valueBase64": "cLnzWnjKJMx/BMVyEA8WhAV/mrWoLZ1JHUMgIbHNspsUPCI7iDJxoWX8fyPhNnGPqigMonuJ/rJ28NXIYlR6DA=="
+    "valueBase64": "iquYS8XtdTaZcYXgZuAGN045urqkd2FEmIff2YEIBXpzW2aIbG09wGNBO+BSvJQMxj3Y9DnOplPKKTR8Y/jxDg=="
   },
   "signatureStatus": "signed-production",
-  "seedMin": "0.4.0",
+  "seedMin": "0.4.1",
   "delta": {
-    "file": "delta-0.4.0-to-0.4.0.tar.gz",
-    "sha256": "87e97022e807e4561e76a011fbc6f14d075b4c65aea9ac80d63730731ae0e69b",
-    "size": 274,
+    "file": "delta-0.4.0-to-0.4.1.tar.gz",
+    "sha256": "1f4d0863e4b3a71657479b8359f6e3b44da35fb4cb84cd39b0ad02e48d34cfd5",
+    "size": 302992,
     "fromVersion": "0.4.0",
-    "toVersion": "0.4.0",
+    "toVersion": "0.4.1",
     "fromArchiveSha256": "5a2a117fb39c616aa6992d0c9a3033591e6193bd83c949a8546d8d794d8c8b31",
-    "toArchiveSha256": "5a2a117fb39c616aa6992d0c9a3033591e6193bd83c949a8546d8d794d8c8b31",
+    "toArchiveSha256": "04ed0224e782abe20396a611726123fb429559841ea8e13101e34dcce6aa1cb6",
     "fromTarSha256": "8f59fc942ad748f22db03d02570bdd4eee875e1ba683e9ce817a94a7d82a3c34",
-    "toTarSha256": "8f59fc942ad748f22db03d02570bdd4eee875e1ba683e9ce817a94a7d82a3c34",
-    "changed": [],
+    "toTarSha256": "90075649e10ad415b6d0fc8e6853d11c7b1387346f9d99c3abbc8d601f7cffcf",
+    "changed": [
+      "selfhost/back/arm64/cg/intrinsic.velo",
+      "selfhost/back/arm64/cg/spacelaw.velo",
+      "selfhost/back/arm64/rt/arr.velo",
+      "selfhost/back/common/spacelaw.velo",
+      "selfhost/back/wasm/agg.velo",
+      "selfhost/back/wasm/spacelaw.velo",
+      "selfhost/back/x64/cg/expr.velo",
+      "selfhost/back/x64/cg/spacelaw.velo",
+      "selfhost/front/lsp/lsp.velo",
+      "selfhost/front/project/project.velo",
+      "selfhost/main.velo"
+    ],
     "deleted": []
   },
   "deltaChain": [
     {
-      "file": "delta-0.4.0-to-0.4.0.tar.gz",
-      "sha256": "87e97022e807e4561e76a011fbc6f14d075b4c65aea9ac80d63730731ae0e69b",
-      "size": 274,
+      "file": "delta-0.4.0-to-0.4.1.tar.gz",
+      "sha256": "1f4d0863e4b3a71657479b8359f6e3b44da35fb4cb84cd39b0ad02e48d34cfd5",
+      "size": 302992,
       "fromVersion": "0.4.0",
-      "toVersion": "0.4.0",
+      "toVersion": "0.4.1",
       "fromArchiveSha256": "5a2a117fb39c616aa6992d0c9a3033591e6193bd83c949a8546d8d794d8c8b31",
-      "toArchiveSha256": "5a2a117fb39c616aa6992d0c9a3033591e6193bd83c949a8546d8d794d8c8b31",
+      "toArchiveSha256": "04ed0224e782abe20396a611726123fb429559841ea8e13101e34dcce6aa1cb6",
       "fromTarSha256": "8f59fc942ad748f22db03d02570bdd4eee875e1ba683e9ce817a94a7d82a3c34",
-      "toTarSha256": "8f59fc942ad748f22db03d02570bdd4eee875e1ba683e9ce817a94a7d82a3c34",
-      "changed": [],
+      "toTarSha256": "90075649e10ad415b6d0fc8e6853d11c7b1387346f9d99c3abbc8d601f7cffcf",
+      "changed": [
+        "selfhost/back/arm64/cg/intrinsic.velo",
+        "selfhost/back/arm64/cg/spacelaw.velo",
+        "selfhost/back/arm64/rt/arr.velo",
+        "selfhost/back/common/spacelaw.velo",
+        "selfhost/back/wasm/agg.velo",
+        "selfhost/back/wasm/spacelaw.velo",
+        "selfhost/back/x64/cg/expr.velo",
+        "selfhost/back/x64/cg/spacelaw.velo",
+        "selfhost/front/lsp/lsp.velo",
+        "selfhost/front/project/project.velo",
+        "selfhost/main.velo"
+      ],
       "deleted": []
     }
   ],
   "seedDeltaChain": [
     {
-      "file": "seed-delta-0.4.0-to-0.4.0.vbd.gz",
-      "sha256": "72203c06e0634e8a9c637de7d3ccfbc51948c5f4ef64e5f527d7b31a95d010c2",
-      "size": 192,
+      "file": "seed-delta-0.4.0-to-0.4.1.vbd.gz",
+      "sha256": "b1c40e967d294f70db7b4997ffc9db45eb2d800b4ff2d769312b4c137b0bab43",
+      "size": 841156,
       "fromVersion": "0.4.0",
-      "toVersion": "0.4.0",
+      "toVersion": "0.4.1",
       "fromSeedSha256": "b8234043b9b959ab6cb9a96b69ee06aa063237c4b9df9519a7e947fea4120958",
-      "toSeedSha256": "b8234043b9b959ab6cb9a96b69ee06aa063237c4b9df9519a7e947fea4120958",
-      "opCount": 1,
-      "literalBytes": 0
+      "toSeedSha256": "d77644c81374405e9f2d1f2d3946f977570600a2e14aed34563a82fe0ea08d7d",
+      "opCount": 106637,
+      "literalBytes": 2008673
     }
   ],
   "rollback": {
-    "version": "0.4.0-nightly.20270102+gd1af78b",
-    "manifestSha256": "bc2ba17ea0f34663e86817eb49a7dd7cb1ec9858b910b743c17213d5b57ceba0"
+    "version": "0.4.0-nightly.20270102+g5517e36",
+    "manifestSha256": "56b7437eef6d54e96199ee187ca9e54ccd933679d732f5ae21f874c2fa1dc2ee"
   }
 }
